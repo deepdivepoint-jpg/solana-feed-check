@@ -1,6 +1,31 @@
 # Solana Feed Check
 
-Compare two market data captures before buying a stream. Check if a Yellowstone gRPC checkpoint still fits your replay window and size a Solana token price poller. Python 3.9+, standard library only. Everything runs offline.
+Compare two market data captures before buying a stream. Check if a Yellowstone gRPC checkpoint still fits your replay window and size a Solana token price poller. Python 3.9+, standard library only. The feed tools and browser checker run offline. Only the optional slot probe calls public RPCs.
+
+## Diagnose a missing Solana transaction
+
+[Open Solana RPC Check](https://deepdive-point.constellacycle.chatgpt.site/solana-rpc-check/?src=github) or download **rpc-check.html** and open it offline. No install or key. Paste redacted getTransaction or getBlock replies from the same cluster and commitment. Never include credentials or identifying values. Copy summary contains only classifications and suggested checks.
+
+| Symptom | Try first |
+|---|---|
+| -32015 | Check the decoder and maxSupportedTransactionVersion before retrying. |
+| getTransaction returns null | Verify cluster, finality and history coverage with a second endpoint. |
+| -32001 | Check whether the requested slot is served on an archive endpoint. |
+| HTTP 429 | Respect Retry-After, reduce bursts and check method-specific capacity. |
+| meta.err populated | Inspect execution logs. A different endpoint cannot fix failed execution. |
+
+On 21 Dec 2026 we sampled one transaction per slot across 16 older and 16 recent finalized Solana slots. Of 32 selected transactions, 12 produced version errors on at least one endpoint at ceiling 0. All 12 returned at ceiling 1 on the affected endpoints. One endpoint still returned null on all older samples. The sample is too small and selective to rank providers.
+
+## Check a public slot
+
+After cloning, run the optional Python probe on a known finalized mainnet slot.
+
+```sh
+python3 slotcheck.py 481300000
+python3 -m unittest
+```
+
+The probe sends the slot with getBlock to the Solana public mainnet endpoint and PublicNode. Both see your network address. It compares block hashes and sorted signatures in memory and prints only counts and statuses. It retries -32015 once with ceiling 1. Exit codes are 0 for agreement, 1 for a disagreement, 2 for insufficient evidence or an invalid command. A missing block or throttle is inconclusive. No transaction is submitted. Avoid polling public endpoints in a loop.
 
 ## Try the sample
 
@@ -40,4 +65,4 @@ The budget assumes one call per batch, starts at time zero and excludes the end 
 
 [Interactive API planner](https://deepdive-point.constellacycle.chatgpt.site/?src=github) · [Replay checklist](https://deepdive-point.constellacycle.chatgpt.site/yellowstone-grpc-replay/) · [Historical trade data checklist](https://deepdive-point.constellacycle.chatgpt.site/compare-crypto-data/)
 
-DeepDive Point maintains this tool. Our guides include marked affiliate links. We may earn a commission on paid subscriptions. The CLI contains no referrals, telemetry or network calls.
+DeepDive Point maintains this tool. Our guides include marked affiliate links. We may earn a commission on paid subscriptions. The Python tools contain no referral codes or telemetry. The optional slot probe makes read-only network calls. The HTML calculator includes a labeled affiliate link to compare RPC plans.

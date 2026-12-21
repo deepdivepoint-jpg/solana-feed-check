@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Solana RPC Check · Diagnose getTransaction null, -32015 and 429</title>
+<meta name="description" content="Compare two Solana RPC replies locally. Diagnose missing transactions, version errors, failed execution and rate limits. Estimate getBlock capacity without a wallet or key.">
+<link rel="canonical" href="https://deepdive-point.constellacycle.chatgpt.site/solana-rpc-check/">
+<meta property="og:title" content="Why is my Solana transaction missing?">
+<meta property="og:description" content="A free, local RPC response checker with a second endpoint comparison and a backfill cost calculator.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#102843;font:1rem/1.55 system-ui,-apple-system,sans-serif}
+a{color:#1254ba;text-underline-offset:4px}main,header,footer{width:min(1120px,92%);margin:auto}
+header,nav,.line,.brand,.tools,footer{display:flex;align-items:center;gap:18px;flex-wrap:wrap}header,footer,.line{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid #d7e0eb}.brand{gap:10px;font-size:1.14rem;color:#102843;font-weight:800;letter-spacing:-.035em;text-decoration:none}nav a{color:#254260;text-decoration:none;font-weight:600;font-size:.94rem}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2.45rem,5.2vw,4.2rem);line-height:1.06;letter-spacing:-.058em;margin:9px 0 15px}h2{font-size:1.43rem;letter-spacing:-.032em;line-height:1.26}p{color:#48617a}
+.hero{padding:38px 0 28px}.hero p{font-size:1.1rem}.eyebrow{font-size:.82rem;text-transform:uppercase;font-weight:750;letter-spacing:.1em;color:#1859ab}
+.grid{display:grid;grid-template-columns:1.12fr 1fr;gap:18px}.panel{background:white;border:1px solid #d9e2ed;border-radius:19px;padding:clamp(18px,2.6vw,30px);min-width:0}
+button,.btn,input,textarea{font:inherit;border:1px solid #c8d5e6;border-radius:9px}
+button,.btn{background:white;color:#163558;cursor:pointer;padding:.55rem .9rem;font-weight:650;text-decoration:none;display:inline-block}
+button:hover{background:#eff6ff}.primary,.btn{background:#185ad3;color:white;border-color:transparent}.primary:hover,.btn:hover{background:#1247a2}
+:focus-visible{outline:3px solid #2992f2;outline-offset:3px}.samples{display:flex;flex-wrap:wrap;gap:7px;margin:15px 0}
+.samples button{font:600 .89rem/1.25 ui-monospace,monospace;padding:.52rem .68rem}
+.samples button[aria-pressed=true]{background:#e7f1ff;border-color:#3870ca;color:#114caa}
+textarea,input{display:block;width:100%;color:#102843;background:#f7faff;padding:.75rem;margin:5px 0 10px}textarea,code,pre{font: .91rem/1.48 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}textarea{resize:vertical;min-height:58px}input{min-width:0}
+label,summary{font-weight:650;font-size:.94rem}small{display:block;font-size:.88rem;color:#49617a;margin:8px 0 15px}
+.check{display:flex;align-items:center;gap:7px;color:#136755;font-size:.87rem;font-weight:650}
+.tools{gap:10px}.tools span{font-size:.88rem}#out{background:#102944;color:#eff6ff;display:flex;flex-direction:column;justify-content:space-between}
+#out p,#out small{color:#c8d9ea}#out h2{font-size:clamp(1.6rem,3vw,2.04rem);line-height:1.17;margin:16px 0 10px}
+#out h3{font-size:1rem;margin:21px 0 5px;color:#86efd5}#out .eyebrow,#out a{color:#86efd5}#out .tools{border-top:1px solid #34516e;padding-top:18px;margin-top:20px;justify-content:space-between}
+#out button{font-size:.92rem}.trace{display:flex;gap:6px;margin:22px 0;align-items:center;flex-wrap:wrap}.trace code{border:1px solid #42617c;border-radius:7px;padding:7px 10px;background:#193754;color:#fff}
+.sep{width:14px;height:1px;background:#6c91b1}.below{margin-top:18px}#capacity h2,.below p{margin:8px 0 14px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:15px}.fit{background:#edfaf6;padding:20px;border-radius:13px}
+.fit strong{color:#0b5846;font-size:1.47rem;letter-spacing:-.025em}.fit small{margin-bottom:10px}
+summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{background:#ecf2f9;padding:12px;white-space:pre-wrap;border-radius:8px}footer{padding:23px 0 44px;font-size:.92rem}
+@media(max-width:790px){.grid{grid-template-columns:1fr}header{gap:12px;padding:16px 0}.hero{padding:24px 0 18px}.panel{padding:20px}.fields{gap:8px}.line{gap:6px}nav{gap:13px}.hero p{font-size:1rem}nav a{font-size:.87rem}}
+@media(max-width:420px){.panel{padding:16px}.fields{grid-template-columns:1fr}.samples button{padding:.5rem}.tools{gap:8px}}
+</style></head><body>
+<header><a class="brand" href="https://deepdive-point.constellacycle.chatgpt.site/"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#143861"/><path d="M7 11L20 19 33 11M7 19L20 27 33 19" fill="none" stroke="#80ecd7" stroke-width="3.4" stroke-linejoin="round"/><circle cx="20" cy="33" r="2" fill="white"/></svg>DeepDive Point</a><nav><a href="#capacity">RPC limits</a><a href="#cases">Field notes</a><a href="https://github.com/deepdivepoint-jpg/solana-feed-check">GitHub</a></nav></header>
+<main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC Check</h1><p>Missing a transaction? Compare two replies and get the next check to run.</p></section>
+<div class="grid"><section class="panel"><div class="line"><h2>RPC responses</h2><span class="check"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg>Runs locally</span></div>
+<div class="samples" aria-label="Load an example"><button data-id="0">-32015</button><button data-id="1">null</button><button data-id="2">429</button><button data-id="3">-32001</button><button data-id="4">meta.err</button></div>
+<label for="a">First response</label>
+<textarea id="a" rows="3" maxlength="524288" spellcheck="false" autocomplete="off" placeholder="Paste redacted JSON or an error code"></textarea>
+<label for="b">Retry or second endpoint (optional)</label>
+<textarea id="b" rows="2" maxlength="524288" spellcheck="false" autocomplete="off" placeholder="Same transaction or block, same cluster"></textarea>
+<small>Use redacted getTransaction or getBlock replies. Omit keys, signatures and URLs. Inputs stay in this tab.</small>
+<div class="tools"><button class="primary" id="run">Diagnose</button><button id="clear">Clear</button><span id="mode"></span></div></section>
+<section class="panel" id="out" aria-live="polite" aria-atomic="true">
+<div><div class="eyebrow" id="label">Diagnosis</div><h2 id="title"></h2><div id="trace" class="trace"></div><p id="why"></p><h3 id="nextLabel">Next check</h3><p id="next"></p></div>
+<div class="tools"><button id="copy">Copy summary</button><a id="more" href="#cases">See field notes</a></div></section></div>
+<section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Will the free tier fit?</h2>
+<p>Estimate a 30-day Solana Tracker workload. Each getBlock call costs two credits. Both monthly usage and peak request rate matter.</p>
+<div class="fields"><label>Block calls per day<input type="number" min="0" max="100000000" step="1" id="daily" value="8000"></label><label>Peak block calls / sec<input type="number" min="0" max="1000000" step="any" id="peak" value="1"></label></div>
+<small>Assumes getBlock only. Count retries. Other methods share the account budget. <a href="https://www.solanatracker.io/solana-rpc">Rate table</a> checked 21 Dec 2026.</small></div>
+<div class="fit"><strong id="plan"></strong><p id="cost"></p><a href="https://deepdive-point.constellacycle.chatgpt.site/yellowstone-grpc-replay/">Recovering a gRPC stream?</a><small>Ad · We may earn a commission if you buy a paid plan through the link below. Test your exact history range first.</small>
+<a class="btn" href="https://www.solanatracker.io/solana-rpc?ref=e4efzmwv" rel="sponsored noreferrer" id="offer">Compare RPC plans</a></div></section>
+<section class="panel below" id="cases"><div class="eyebrow">Field notes · 21 Dec 2026</div><h2 style="margin:10px 0">What we could reproduce</h2>
+<p>We compared 16 recent and 16 older finalized slots on two public mainnet endpoints, sampling one transaction per slot. The examples above are shortened illustrations. These selected observations cannot establish an outage rate or a provider ranking.</p>
+<details open><summary>Why did getTransaction return -32015?</summary>
+<p>Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain.</p>
+<pre>{"commitment":"finalized","encoding":"json","maxSupportedTransactionVersion":1}</pre></details>
+<details><summary>What if getTransaction returns null on only one RPC?</summary>
+<p>On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown.</p></details>
+<details><summary>How do I check a historical block or HTTP 429?</summary>
+<p>Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly.</p></details>
+<details><summary>Run a live two-endpoint check with Python</summary>
+<p>Save this standard-library script as slotcheck.py. Both public endpoints will see your network address and slot. The script never asks for a wallet, signature or API key.</p>
+<pre>python3 slotcheck.py 481300000</pre>
+<button id="probe">Download slotcheck.py</button>
+<pre id="source">&quot;&quot;&quot;One finalized Solana slot, two public endpoints, no wallet or local config.&quot;&quot;&quot;
+
+import argparse
+import json
+import urllib.error
+import urllib.request
+
+HOSTS = {
+    &quot;Solana&quot;: &quot;https://api.mainnet-beta.solana.com&quot;,
+    &quot;PublicNode&quot;: &quot;https://solana-rpc.publicnode.com&quot;,
+}
+
+
+def read(host, method, params):
+    req = urllib.request.Request(
+        HOSTS[host],
+        data=json.dumps(
+            dict(jsonrpc=&quot;2.0&quot;, id=1, method=method, params=params)
+        ).encode(),
+        headers={&quot;Content-Type&quot;: &quot;application/json&quot;},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            doc = json.loads(response.read(8_000_000))
+    except urllib.error.HTTPError as e:
+        return f&quot;HTTP {e.code}&quot;, None
+    except (OSError, ValueError, RecursionError):
+        return &quot;network or response error&quot;, None
+    if not isinstance(doc, dict):
+        return &quot;invalid response&quot;, None
+    if &quot;error&quot; in doc:
+        error = doc[&quot;error&quot;]
+        code = error.get(&quot;code&quot;) if isinstance(error, dict) else None
+        return str(code) if type(code) is int else &quot;RPC error&quot;, None
+    if &quot;result&quot; not in doc:
+        return &quot;invalid response&quot;, None
+    value = doc[&quot;result&quot;]
+    return (&quot;null&quot; if value is None else &quot;ok&quot;), value
+
+
+def compare(slot, request=read):
+    checks = {}
+    blocks = []
+    for host in HOSTS:
+        options = dict(
+            commitment=&quot;finalized&quot;,
+            transactionDetails=&quot;signatures&quot;,
+            rewards=False,
+            maxSupportedTransactionVersion=0,
+        )
+        status, result = request(host, &quot;getBlock&quot;, [slot, options.copy()])
+        checks[host] = record = {&quot;initial&quot;: status}
+        if status == &quot;-32015&quot;:
+            options[&quot;maxSupportedTransactionVersion&quot;] = 1
+            status, result = request(host, &quot;getBlock&quot;, [slot, options])
+        if status == &quot;ok&quot;:
+            if (
+                isinstance(result, dict)
+                and isinstance(result.get(&quot;blockhash&quot;), str)
+                and result[&quot;blockhash&quot;]
+                and isinstance(result.get(&quot;signatures&quot;), list)
+                and all(isinstance(s, str) and s for s in result[&quot;signatures&quot;])
+            ):
+                record[&quot;count&quot;] = len(result[&quot;signatures&quot;])
+                blocks.append((result[&quot;blockhash&quot;], sorted(result[&quot;signatures&quot;])))
+            else:
+                status = &quot;invalid block&quot;
+        record[&quot;status&quot;] = status
+    if len(blocks) == 2:
+        outcome = (
+            &quot;match&quot; if blocks[0] == blocks[1] else &quot;different blocks or signatures&quot;
+        )
+    else:
+        outcome = &quot;inconclusive&quot;
+    return dict(slot=slot, commitment=&quot;finalized&quot;, endpoints=checks, comparison=outcome)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(&quot;slot&quot;, type=int, help=&quot;public mainnet slot number&quot;)
+    args = p.parse_args()
+    if not 0 &lt;= args.slot &lt; 2**64:
+        p.error(&quot;use an unsigned 64-bit slot&quot;)
+    result = compare(args.slot)
+    print(json.dumps(result, indent=2))
+    return {&quot;match&quot;: 0, &quot;inconclusive&quot;: 2}.get(result[&quot;comparison&quot;], 1)
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main())
+</pre></details>
+<p>Reference docs · <a href="https://solana.com/docs/rpc/http/gettransaction">getTransaction</a> · <a href="https://solana.com/docs/rpc/http/getsignaturestatuses">getSignatureStatuses</a> · <a href="https://solana.com/docs/rpc/http/getblock">getBlock</a></p></section>
+</main><footer><a href="https://deepdive-point.constellacycle.chatgpt.site/">API planner</a><a href="https://github.com/deepdivepoint-jpg/solana-feed-check">GitHub tools</a><button id="offline">Save offline copy</button><span>No wallet, analytics or API key required.</span></footer><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const original='<!doctype html>\n'+document.documentElement.outerHTML;
+function saveFile(name,text){
+ const a=document.createElement('a');a.download=name;
+ a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$('offline').onclick=()=>saveFile('rpc-check.html',original);
+$('probe').onclick=()=>saveFile('slotcheck.py',$('source').textContent);
+const tx={slot:481300001,version:1,meta:{err:null}};
+const cases=[
+ [{error:{code:-32015,message:"Unsupported transaction version"}},{result:tx}],
+ [{result:null},{result:{slot:481300000,meta:{err:null}}}],
+ [429,null],[{error:{code:-32001}},{result:{blockHeight:450001,signatures:[]}}],
+ [{result:{slot:481300003,meta:{err:{InstructionError:[0,"Custom"]}}}},null]];
+const notes={
+ 'version':['Version mismatch','The RPC could not return this transaction under the requested version ceiling.','Check the version in the RPC error. Enable only a version your SDK can decode with maxSupportedTransactionVersion, then retry at the same commitment.'],
+ 'missing':['Transaction status unknown','A null result alone cannot distinguish a pending transaction, an incorrect cluster or missing history.','Check the signature and cluster. Use getSignatureStatuses with searchTransactionHistory set to true. Compare the same commitment on a second endpoint.'],
+ 'limit':['Request throttled','HTTP 429 indicates a request limit. It tells you nothing about execution.','Respect Retry-After. Back off with jitter, lower parallelism and cache duplicate reads. Check method-specific limits before upgrading.'],
+ 'history':['Block outside local history','The endpoint reports a cleaned-up block (-32001). Its local ledger may start later.','Check getFirstAvailableBlock and probe the same finalized slot on an archive endpoint. Test your oldest required slot.'],
+ 'gap':['Block unavailable','This reply alone cannot distinguish a skipped slot from missing or delayed block data.','Verify the slot and cluster. Check neighboring finalized slots and compare a second endpoint before inferring a gap.'],
+ 'fail':['Execution failed','The RPC returned transaction metadata with a non-null meta.err. The transaction was found.','Inspect the failing instruction index and program logs locally. Changing RPC cannot reverse an execution error.'],
+ 'ok':['Execution succeeded','The RPC returned a transaction with meta.err set to null.','Check that the response matches your requested signature and required commitment. Confirm finality separately.'],
+ 'block':['Block returned','The RPC returned block data.','Check whether the requested signature is included in the block. A block reply alone does not prove execution.'],
+ 'partial':['Execution status unknown','The reply includes transaction data without a usable meta.err.','Request full transaction metadata. Avoid inferring success from the presence of a slot.'],
+ 'unknown':['Unrecognized response','Use a getTransaction or getBlock response, null, HTTP 429 or a supported RPC error.','Redact identifiers and keys. Paste one valid JSON response per box.'],
+ 'invalid':['Check the input','A response is missing, malformed or over the input size limit.','Use JSON with double quotes or a supported error code. The retry box is optional.'],
+ 'dirty':['Ready to diagnose','Select an example or enter a redacted reply.','Press Diagnose when your inputs are ready.']};
+function parse(s){
+ s=s.trim();if(!s||s.length>=524288)return {k:'invalid',tag:'Check input'};
+ let v;try{v=JSON.parse(s)}catch{if(/^HTTP(?:\/\d(?:\.\d)?)? 429(?: Too Many Requests)?$/i.test(s))v=429;else return {k:'invalid',tag:'Invalid JSON'}}
+ const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const has=(x,k)=>isObj(x)&&Object.prototype.hasOwnProperty.call(x,k);
+ if(has(v,'error')&&has(v,'result'))return {k:'invalid',tag:'Ambiguous'};
+ const raw=typeof v==='number'?v:v?.error?.code??v?.code??v?.status;
+ const num=(typeof raw==='number'||typeof raw==='string')?String(raw):'';
+ const codes={'-32015':'version','-32001':'history','-32004':'gap','-32007':'gap','-32009':'gap','429':'limit'};
+ if(Object.hasOwn(codes,num))return {k:codes[num],tag:num};
+ const r=has(v,'result')?v.result:v;
+ if(r===null)return {k:'missing',tag:'null'};
+ if(has(r,'blockhash')||has(r,'blockHeight')||Array.isArray(r?.signatures)||Array.isArray(r?.transactions))return {k:'block',tag:'Block',hash:r.blockhash};
+ if(isObj(r)&&(has(r,'meta')||has(r,'transaction'))){
+ const k=!has(r.meta,'err')?'partial':r.meta.err===null?'ok':'fail';
+ return {k,tag:k==='ok'?'Success':k==='fail'?'Failed':'No status',slot:r.slot,sig:r.transaction?.signatures?.[0],v:r.version}
+ }
+ return {k:'unknown',tag:'Unsupported'};
+}
+function diagnose(a,b){
+ const good=x=>['ok','fail','partial','block'].includes(x.k);
+ if(!b)return notes[a.k];
+ for (let k of ['invalid','unknown'])if(a.k===k||b.k===k)return notes[k];
+ if(['slot','sig','hash'].some(k=>a[k]!=null&&b[k]!=null&&a[k]!==b[k])||
+ (good(a)&&good(b)&&((a.k==='block')!==(b.k==='block'))))
+ return ['Responses differ','These replies have different identifiers or result types.','Match cluster, method, signature or slot, and commitment before comparing.'];
+ if(good(a)&&good(b)){
+ if(a.k===b.k)return notes[a.k];
+ return ['Check both responses','Execution metadata differs across these two replies.','Compare the original signature, cluster, commitment and complete metadata locally.'];
+ }
+ if(!good(a)&&!good(b))return a.k===b.k?notes[a.k]:['Two issues detected',notes[a.k][0]+' / '+notes[b.k][0]+'.',notes[a.k][2]+' '+notes[b.k][2]];
+ const [e,r]=good(a)?[b,a]:[a,b];
+ const fail=r.k==='fail';
+ const state=fail?' The returned transaction failed on-chain.':r.k==='ok'?' The returned transaction has no execution error.':r.k==='partial'?' Execution remains unknown.':'';
+ if(e.k==='version'&&r.k!=='block')return [fail?'Found, but execution failed':'Version mismatch likely','One reply rejected the version. The other returned transaction data'+(Number.isSafeInteger(r.v)?' for version '+r.v:'')+'.'+state,fail?notes.fail[2]:'If only the version ceiling changed, confirm your decoder supports the returned version. Keep the same signature and commitment.'];
+ if(e.k==='limit'&&fail)return ['Throttle and execution failure','The transaction returned on one read failed. The other request was throttled.',notes.fail[2]];
+ if(e.k==='limit')return ['One request was throttled',notes.limit[1]+state,notes.limit[2]];
+ return ['Data available on one read','One response contains data. If the requests match, compare timing and history coverage.'+state,fail?notes.fail[2]:notes[e.k][2]]
+}
+let report='';
+function render(parts,items){
+ $('copy').disabled=!items.length;$('copy').textContent='Copy summary';
+ const trace=$('trace');trace.replaceChildren();
+ items.forEach((x,i)=>{if(i){const l=document.createElement('span');l.className='sep';trace.append(l)}
+ const c=document.createElement('code');c.textContent=(i?'B · ':'A · ')+x.tag;trace.append(c)});
+ trace.hidden=!items.length;['title','why','next'].forEach((k,i)=>$(k).textContent=parts[i]);
+ const cap=items.some(x=>['limit','history','missing'].includes(x.k));
+ $('more').href=cap?'#capacity':'#cases';$('more').textContent=cap?'Check RPC limits':'See field notes';
+ report=items.length?[$('mode').textContent,...items.map(x=>x.tag),...parts].join('\n'):'';
+}
+function run(){
+ const a=parse($('a').value), b=$('b').value.trim()?parse($('b').value):null;
+ render(diagnose(a,b),b?[a,b]:[a]);
+}
+const buttons=[...document.querySelectorAll('[data-id]')];
+function example(n){
+ const [a,b]=cases[n];$('a').value=JSON.stringify(a);$('b').value=b===null?'':JSON.stringify(b);
+ buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',i===n));$('mode').textContent='Example';run()
+}
+buttons.forEach((btn,i)=>btn.onclick=()=>example(i));
+function reset(){buttons.forEach(btn=>btn.setAttribute('aria-pressed',false));$('mode').textContent='Your input';render(notes.dirty,[])}
+for(let k of ['a','b'])$(k).oninput=reset;
+$('clear').onclick=()=>{$('a').value=$('b').value='';reset();$('a').focus()};
+$('run').onclick=()=>{run();if(innerWidth<790)$('out').scrollIntoView({block:'nearest'})};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('copy').textContent='Copied'}catch{window.prompt('Copy this redacted summary',report)}};
+function fit(){
+ const d=$('daily').valueAsNumber,r=$('peak').valueAsNumber,c=d*60;
+ if(!Number.isFinite(d+r)||!$('daily').validity.valid||!$('peak').validity.valid||d>r*86400){
+ $('plan').textContent='Check your inputs';$('cost').textContent='Enter a nonnegative daily count and a peak rate high enough to handle that volume in a day.';return}
+ const tier=[['Free',0,500000,1],['Developer',39,20000000,30],['Growth',129,75000000,50],['Business',399,200000000,100],['Professional',799,500000000,200]].find(t=>c<=t[2]&&r<=t[3]);
+ $('plan').textContent=tier?tier[0]+' · €'+tier[1]+'/month':'Above listed base limits';
+ $('cost').textContent=c.toLocaleString('en-US')+' credits per month. '+(tier?'Smallest listed base plan that fits. Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
+}
+$('daily').oninput=$('peak').oninput=fit;fit();example(0);
+</script></body></html>
