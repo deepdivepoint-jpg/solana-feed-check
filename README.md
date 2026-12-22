@@ -1,68 +1,103 @@
 # Solana Feed Check
 
-Compare two market data captures before buying a stream. Check if a Yellowstone gRPC checkpoint still fits your replay window and size a Solana token price poller. Python 3.9+, standard library only. The feed tools and browser checker run offline. Only the optional slot probe calls public RPCs.
+Compare two market data captures before buying a stream, diagnose Solana JSON-RPC errors offline, compare monthly RPC and Yellowstone gRPC bills across five providers, and check whether a stream disconnect still fits your replay window.
 
-## Diagnose a missing Solana transaction
+- **Zero dependencies**: Python 3.9+, standard library only (`pip install` not required).
+- **Privacy & zero telemetry**: Offline calculators and response diagnostics run locally. Only the optional `slotcheck.py` probe queries public mainnet RPCs with a slot integer.
+- **MCP Server included**: Plug directly into **Claude Code**, **Cursor**, **Claude Desktop**, or **Windsurf** via `mcp_server.py`.
 
-[Open Solana RPC Check](https://deepdive-point.constellacycle.chatgpt.site/solana-rpc-check/?src=github) or download **rpc-check.html** and open it offline. No install or key. Paste redacted getTransaction or getBlock replies from the same cluster and commitment. Never include credentials or identifying values. Copy summary contains only classifications and suggested checks.
+## Use as an MCP Server (Claude Code, Cursor, Claude Desktop)
 
-| Symptom | Try first |
-|---|---|
-| -32015 | Check the decoder and maxSupportedTransactionVersion before retrying. |
-| getTransaction returns null | Verify cluster, finality and history coverage with a second endpoint. |
-| -32001 | Check whether the requested slot is served on an archive endpoint. |
-| HTTP 429 | Respect Retry-After, reduce bursts and check method-specific capacity. |
-| meta.err populated | Inspect execution logs. A different endpoint cannot fix failed execution. |
+`mcp_server.py` implements the Model Context Protocol over `stdio` using only the Python standard library. It exposes five tools to your AI coding assistant:
 
-On 21 Dec 2026 we sampled one transaction per slot across 16 older and 16 recent finalized Solana slots. Of 32 selected transactions, 12 produced version errors on at least one endpoint at ceiling 0. All 12 returned at ceiling 1 on the affected endpoints. One endpoint still returned null on all older samples. The sample is too small and selective to rank providers.
+| MCP Tool | What it checks | Network calls |
+|---|---|---|
+| `estimate_solana_rpc_costs` | Monthly bill, credit multipliers (QuickNode 30x, Helius 10x DAS/GPA, Solana Tracker 1x/2x, flat-rate SwiftNodes & GetBlock), overages, and split-stack savings | None (offline) |
+| `diagnose_solana_rpc_response` | Redacted `getTransaction` / `getBlock` replies (`-32015` Transaction V1 ceiling, `null`, `-32001` pruned ledger, `HTTP 429`, `meta.err`) | None (offline) |
+| `check_yellowstone_replay_window` | Slot distance vs provider replay buffer (e.g., 10,000 slots) after a gRPC disconnect | None (offline) |
+| `estimate_price_polling_budget` | 30-day token price polling volume, partial-batch cliffs (100 vs 101 tokens), and minimum safe refresh interval | None (offline) |
+| `probe_public_solana_slot` | Cross-checks one finalized mainnet slot across Solana public mainnet and PublicNode (auto-retries `-32015` at ceiling 1) | Read-only public RPC |
 
-## Check a public slot
+### Quick setup
 
-After cloning, run the optional Python probe on a known finalized mainnet slot.
-
-```sh
-python3 slotcheck.py 481300000
-python3 -m unittest
-```
-
-The probe sends the slot with getBlock to the Solana public mainnet endpoint and PublicNode. Both see your network address. It compares block hashes and sorted signatures in memory and prints only counts and statuses. It retries -32015 once with ceiling 1. Exit codes are 0 for agreement, 1 for a disagreement, 2 for insufficient evidence or an invalid command. A missing block or throttle is inconclusive. No transaction is submitted. Avoid polling public endpoints in a loop.
-
-## Try the sample
+Clone the repository once:
 
 ```sh
 git clone https://github.com/deepdivepoint-jpg/solana-feed-check.git
 cd solana-feed-check
+```
+
+**Claude Code CLI:**
+
+```sh
+claude mcp add solana-feed-check -- python3 "$(pwd)/mcp_server.py"
+```
+
+**Cursor (`.cursor/mcp.json`) or Claude Desktop (`claude_desktop_config.json`):**
+
+```json
+{
+  "mcpServers": {
+    "solana-feed-check": {
+      "command": "python3",
+      "args": ["/ABSOLUTE/PATH/TO/solana-feed-check/mcp_server.py"]
+    }
+  }
+}
+```
+
+## Compare Solana RPC & gRPC bills from the CLI
+
+Normalize credit multipliers, RPS ceilings, and standalone gRPC / Shred stream add-ons across SwiftNodes, Solana Tracker, GetBlock, Helius, and QuickNode:
+
+```sh
+python3 rpc_cost.py --standard 15000000 --history 5000000 --heavy 1000000 --rps 45 --stream yellowstone_grpc
+```
+
+- `--standard`: monthly standard calls (`getAccountInfo`, `getBalance`, `getSlot`, `sendTransaction`)
+- `--history`: monthly historical transaction reads (`getTransaction`, `getSignaturesForAddress`)
+- `--heavy`: monthly block or heavy scans (`getProgramAccounts`, DAS API, `getBlock`)
+- `--rps`: peak requests per second required
+- `--stream`: `none`, `yellowstone_grpc`, or `shred_stream`
+
+When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also computes a `split_stack` combination (pairing the lowest-cost flat/credit REST provider with a standalone stream) whenever splitting lowers total monthly spend.
+
+## Diagnose a missing Solana transaction
+
+[Open Solana RPC Check](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github) or open **rpc-check.html** offline in any browser. Paste redacted `getTransaction` or `getBlock` replies from the same cluster and commitment. Never include credentials or private keys.
+
+| Symptom | Try first |
+|---|---|
+| `-32015` | Check your decoder for Transaction V1 support and retry with `maxSupportedTransactionVersion: 1`. |
+| `getTransaction` returns `null` | Verify cluster, finality, and history retention against a second archive endpoint. |
+| `-32001` | Block pruned locally; probe `getFirstAvailableBlock` or query an archive endpoint. |
+| `HTTP 429` | Respect `Retry-After`, smooth bursts, and check method-specific RPS buckets. |
+| `meta.err` populated | Inspect program execution logs. Changing RPC providers cannot reverse an on-chain error. |
+
+On 21 Dec 2026 we sampled one transaction per slot across 16 older and 16 recent finalized Solana slots. Of 32 selected transactions, 12 produced `-32015` version errors on at least one endpoint at ceiling 0 and succeeded at ceiling 1. One endpoint returned `null` on all 16 older samples.
+
+## Check a public slot
+
+Run the optional read-only Python probe on a finalized mainnet slot:
+
+```sh
+python3 slotcheck.py 481300000
+```
+
+The probe queries Solana public mainnet and PublicNode, retries `-32015` once with ceiling 1, compares blockhashes and sorted signature sets in memory, and prints only counts and status (`0` match, `1` mismatch, `2` inconclusive). Avoid polling public endpoints in a loop.
+
+## Compare two normalized market feeds & size polling budgets
+
+```sh
 python3 feedcheck.py compare reference.csv candidate.csv
 python3 feedcheck.py budget 101 60 --batch 100 --cap 200000
 python3 feedcheck.py replay 500000 510040 --window 10000
 python3 -m unittest
+node test_rpc.cjs
 ```
 
-| Synthetic example | Result | Decision |
-|---|---|---|
-| Five distinct events in each file | Four overlap, one extra candidate row repeats an ID | Check the two unmatched IDs in the source captures |
-| First arrival, candidate minus reference | Median +10 ms, p95 +60 ms | Collect a longer sample before choosing a vendor |
-| 101 prices, once per minute, 30 days | 86,400 calls, up from 43,200 for 100 prices | Budget for the partial second batch |
-| 10,040 slots since checkpoint | 40 slots beyond the example window | Plan a historical backfill and check the earliest slot available |
+Each CSV capture must start with `event_id,received_ms` (one row per observation, no credentials or raw payloads).
 
-## Bring two CSV files
+[Multi-RPC & gRPC Cost Hub](https://deepdivepoint-jpg.github.io/?src=github) · [Dec 2026 RPC Pricing Benchmarks](https://deepdivepoint-jpg.github.io/solana-rpc-pricing/?src=github) · [Replay Checklist](https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/) · [Historical Trade Data Checklist](https://deepdivepoint-jpg.github.io/compare-crypto-data/)
 
-Each capture must start with this exact header. Use one row per observation.
-
-```csv
-event_id,received_ms
-t1,1000
-t2,1050
-```
-
-Use stable event IDs across sources. For Solana, include the instruction and event indices with the transaction ID. For exchange trades, namespace trade IDs by venue and market. Exclude credentials, account details and raw payloads. Never upload captures in a public issue.
-
-Align the time range, markets, filters, commitment and capture clock. Keep both files small enough to fit in memory. The tool stores the earliest receive time per ID and counts extra observations. Coverage uses unique reference IDs as the denominator. A reference can also be incomplete. Negative deltas mean the candidate arrived earlier. Percentiles use nearest ranks among matches. With no matches the deltas are null.
-
-## Read the estimates
-
-The budget assumes one call per batch, starts at time zero and excludes the end of the period. It returns the shortest whole-second interval within your request cap, or null when even one refresh cannot fit. Allow extra capacity for retries, other requests and peak rate limits. Replay compares **slot distance** only. Check server retention and boundary semantics before reconnecting.
-
-[Interactive API planner](https://deepdive-point.constellacycle.chatgpt.site/?src=github) · [Replay checklist](https://deepdive-point.constellacycle.chatgpt.site/yellowstone-grpc-replay/) · [Historical trade data checklist](https://deepdive-point.constellacycle.chatgpt.site/compare-crypto-data/)
-
-DeepDive Point maintains this tool. Our guides include marked affiliate links. We may earn a commission on paid subscriptions. The Python tools contain no referral codes or telemetry. The optional slot probe makes read-only network calls. The HTML calculator includes a labeled affiliate link to compare RPC plans.
+DeepDive Point maintains this toolkit. The Python CLI tools and MCP server contain no referral codes, telemetry, or hidden fee injection. Our web comparison pages and `rpc-check.html` include clearly labeled affiliate links (`Ad`) where paid subscriptions may earn us a commission at no extra cost to you.
