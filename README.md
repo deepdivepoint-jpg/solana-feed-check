@@ -8,7 +8,7 @@ Compare two market data captures before buying a stream, diagnose Solana JSON-RP
 
 ## Use as an MCP Server (Claude Code, Cursor, Claude Desktop)
 
-`mcp_server.py` implements the Model Context Protocol over `stdio` using only the Python standard library. It exposes five tools to your AI coding assistant:
+`mcp_server.py` implements the Model Context Protocol over `stdio` using only the Python standard library. It exposes six tools to your AI coding assistant:
 
 | MCP Tool | What it checks | Network calls |
 |---|---|---|
@@ -17,6 +17,7 @@ Compare two market data captures before buying a stream, diagnose Solana JSON-RP
 | `check_yellowstone_replay_window` | Slot distance vs provider replay buffer (e.g., 10,000 slots) after a gRPC disconnect | None (offline) |
 | `estimate_price_polling_budget` | 30-day token price polling volume, partial-batch cliffs (100 vs 101 tokens), and minimum safe refresh interval | None (offline) |
 | `probe_public_solana_slot` | Cross-checks one finalized mainnet slot across Solana public mainnet and PublicNode (auto-retries `-32015` at ceiling 1) | Read-only public RPC |
+| `inspect_solana_token_forensics` | 3-layer SPL / Token-2022 mint forensics: mint/freeze authority & extensions, non-LP top holder share & fresh-wallet ratio, shared upstream SOL funder clusters, and same-slot bundles | Read-only public or custom RPC |
 
 ### Quick setup
 
@@ -86,6 +87,16 @@ python3 slotcheck.py 481300000
 
 The probe queries Solana public mainnet and PublicNode, retries `-32015` once with ceiling 1, compares blockhashes and sorted signature sets in memory, and prints only counts and status (`0` match, `1` mismatch, `2` inconclusive). Avoid polling public endpoints in a loop.
 
+## Run 3-layer Solana token mint forensics from the CLI
+
+Inspect SPL and Token-2022 mints for active mint/freeze authorities, risky Token-2022 extensions (`permanentDelegate`, `transferFeeConfig`, `transferHook`, `nonTransferable`), non-LP top holder concentration, fresh-wallet cohort ratios, shared upstream SOL funders, and coordinated 0–2 slot bundles:
+
+```sh
+python3 token_forensics.py <MINT_BASE58_ADDRESS> --holders 8
+```
+
+All wallet and funder identifiers in the JSON report are deterministically anonymized (`id_<10hex>`) so raw addresses never leak into logs or issue trackers. Pass `--rpc-url https://...` to use a dedicated archive/high-RPS endpoint for 14–20 holder deep traces.
+
 ## Compare two normalized market feeds & size polling budgets
 
 ```sh
@@ -94,10 +105,12 @@ python3 feedcheck.py budget 101 60 --batch 100 --cap 200000
 python3 feedcheck.py replay 500000 510040 --window 10000
 python3 -m unittest
 node test_rpc.cjs
+node test_hub.cjs
+node test_bundle.cjs
 ```
 
 Each CSV capture must start with `event_id,received_ms` (one row per observation, no credentials or raw payloads).
 
-[Multi-RPC & gRPC Cost Hub](https://deepdivepoint-jpg.github.io/?src=github) · [Dec 2026 RPC Pricing Benchmarks](https://deepdivepoint-jpg.github.io/solana-rpc-pricing/?src=github) · [Replay Checklist](https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/) · [Historical Trade Data Checklist](https://deepdivepoint-jpg.github.io/compare-crypto-data/)
+[Multi-RPC & gRPC Cost Hub](https://deepdivepoint-jpg.github.io/?src=github) · [Token Bundle & Funding Scanner](https://deepdivepoint-jpg.github.io/solana-bundle-check/?src=github) · [Hyperliquid Perp Fee Audit](https://deepdivepoint-jpg.github.io/hyperliquid-builder-fees/?src=github) · [Dec 2026 RPC Pricing Benchmarks](https://deepdivepoint-jpg.github.io/solana-rpc-pricing/?src=github) · [Replay Checklist](https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/) · [Historical Trade Data Checklist](https://deepdivepoint-jpg.github.io/compare-crypto-data/)
 
 DeepDive Point maintains this toolkit. The Python CLI tools and MCP server contain no referral codes, telemetry, or hidden fee injection. Our web comparison pages and `rpc-check.html` include clearly labeled affiliate links (`Ad`) where paid subscriptions may earn us a commission at no extra cost to you.

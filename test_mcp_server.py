@@ -29,6 +29,7 @@ class McpServerTests(unittest.TestCase):
                 "check_yellowstone_replay_window",
                 "estimate_price_polling_budget",
                 "probe_public_solana_slot",
+                "inspect_solana_token_forensics",
             },
         )
 
@@ -108,3 +109,22 @@ class McpServerTests(unittest.TestCase):
                 }
             )
             self.assertIn('"match"', res["result"]["content"][0]["text"])
+
+    def test_token_forensics_mocked(self):
+        with patch(
+            "token_forensics.inspect_token",
+            return_value={"mint_id": "id_1234567890", "risk_level": "low", "signals": []},
+        ):
+            res = mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 13,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "inspect_solana_token_forensics",
+                        "arguments": {"mint": "1" * 32, "max_holders": 5},
+                    },
+                }
+            )
+            self.assertFalse(res["result"]["isError"])
+            self.assertIn('"risk_level": "low"', res["result"]["content"][0]["text"])

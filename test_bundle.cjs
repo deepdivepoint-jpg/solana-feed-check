@@ -1,0 +1,335 @@
+/* Run with node test_bundle.cjs. Offline VM tests for Track 2 pages (/solana-bundle-check/ & /hyperliquid-builder-fees/). */
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+function makeEl(tag = 'div') {
+  return {
+    tagName: tag.toUpperCase(),
+    value: '',
+    textContent: '',
+    className: '',
+    href: '',
+    rel: '',
+    hidden: false,
+    disabled: false,
+    style: {},
+    children: [],
+    classList: {
+      classes: new Set(),
+      add(c) { this.classes.add(c); },
+      remove(c) { this.classes.delete(c); },
+      contains(c) { return this.classes.has(c); }
+    },
+    replaceChildren() { this.children = []; },
+    append(...nodes) { this.children.push(...nodes); },
+    click() { if (this.onclick) return this.onclick(); }
+  };
+}
+
+// ============================================================================
+// Part 1: /solana-bundle-check/index.html
+// ============================================================================
+const bundlePath = path.resolve(__dirname, '../website/dist/solana-bundle-check/index.html');
+const bundleHtml = fs.readFileSync(bundlePath, 'utf8');
+
+assert(bundleHtml.includes('Content-Security-Policy'), 'CSP required on solana-bundle-check');
+assert(bundleHtml.includes('connect-src https:'), 'HTTPS-only connect-src required');
+assert(!bundleHtml.includes('.innerHTML'), 'Must never use innerHTML on untrusted RPC data');
+assert(!bundleHtml.includes('shared.'), 'Must never expose raw RPC endpoint tokens');
+assert(bundleHtml.includes('ref=jzeuas1t'), 'SwiftNodes referral link required');
+assert(bundleHtml.includes('solana-rpc?ref=e4efzmwv'), 'Solana Tracker RPC referral link required');
+assert(bundleHtml.includes('data-api?ref=e4efzmwv'), 'Solana Tracker Data API referral link required');
+assert(bundleHtml.includes('ref=MTI5MzhlNjQtY2E1MC01MTY0LTkxN2QtMmQ3MzY5NjRmYzc5'), 'GetBlock referral link required');
+
+const bundleSrc = bundleHtml.split('<script>')[1].split('</script>')[0];
+const bEls = {};
+for (const [id, val] of Object.entries({
+  mintInput: '',
+  scanDepth: '6',
+  customRpc: '',
+  payAsset: 'SOL',
+  payAmount: '1'
+})) {
+  const el = makeEl('input');
+  el.value = val;
+  bEls[id] = el;
+}
+
+let mockTimezone = 'UTC';
+let mockLanguages = ['en-US'];
+let mockFetchImpl = async () => { throw new Error('unexpected fetch'); };
+const mockWindow = {};
+
+const bCtx = {
+  document: {
+    getElementById: id => (bEls[id] ??= makeEl()),
+    createElement: tag => makeEl(tag)
+  },
+  Intl: {
+    DateTimeFormat: () => ({
+      resolvedOptions: () => ({ timeZone: mockTimezone })
+    })
+  },
+  navigator: {
+    get languages() { return mockLanguages; },
+    get language() { return mockLanguages[0] || 'en-US'; }
+  },
+  window: mockWindow,
+  URLSearchParams,
+  atob: b64 => Buffer.from(b64, 'base64').toString('binary'),
+  fetch: (...args) => mockFetchImpl(...args)
+};
+
+vm.runInNewContext(bundleSrc, bCtx);
+
+// 1. Initial offline sybil-bundle demo render
+assert.equal(bEls.riskBadge.textContent, 'High risk signals');
+assert.equal(bEls.kpiAuth.textContent, 'Freeze ON · permanentDelegate');
+assert.equal(bEls.kpiTop10.textContent, '54.50%');
+assert.equal(bEls.kpiFresh.textContent, '66.7% (4/6)');
+assert.equal(bEls.kpiClusters.textContent, '1 funder / 1 slot');
+assert.equal(bEls.lpShareText.textContent, '22.00%');
+assert.equal(bEls.holderRows.children.length, 6);
+
+// 2. Clean distribution demo switch
+bEls.demoClean.onclick();
+assert.equal(bEls.riskBadge.textContent, 'Low risk signals');
+assert.equal(bEls.kpiAuth.textContent, 'Renounced (spl-token)');
+assert.equal(bEls.kpiClusters.textContent, '0 funder / 0 slot');
+assert.equal(bEls.lpShareText.textContent, '58.00%');
+
+// 3. Base58 round-trip & validation
+function makePubkey(seed) {
+  const arr = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) arr[i] = (seed * 31 + i + 7) & 255;
+  return bCtx.encodeBase58(arr);
+}
+const sampleMint = makePubkey(1);
+const decodedMint = bCtx.decodeBase58(sampleMint);
+assert.equal(decodedMint.length, 32);
+assert.equal(bCtx.encodeBase58(Uint8Array.from(decodedMint)), sampleMint);
+assert.equal(bCtx.decodeBase58('1'.repeat(32)).length, 32);
+assert.throws(() => bCtx.decodeBase58('0'.repeat(36)), /Invalid Base58/);
+
+// 4. South Korean (KR) geofencing compliance checks
+assert.equal(bCtx.applyGeoGuard({ timeZone: 'Asia/Seoul', languages: ['en-US'] }), true);
+assert.equal(bEls.swapPanel.hidden, true);
+assert.equal(bEls.krGuardNotice.hidden, false);
+
+assert.equal(bCtx.applyGeoGuard({ timeZone: 'America/New_York', languages: ['ko-KR'] }), true);
+assert.equal(bEls.swapPanel.hidden, true);
+assert.equal(bEls.krGuardNotice.hidden, false);
+
+assert.equal(bCtx.applyGeoGuard({ timeZone: 'America/New_York', languages: ['en-US'] }), false);
+assert.equal(bEls.swapPanel.hidden, false);
+assert.equal(bEls.krGuardNotice.hidden, true);
+
+(async () => {
+  // 5. Mocked live 3-layer JSON-RPC scan (LP vault separated + shared funder + <=2 slot bundle)
+  const lpOwner = makePubkey(2);
+  const ammProgram = makePubkey(3);
+  const holder1 = makePubkey(4);
+  const holder2 = makePubkey(5);
+  const holder3 = makePubkey(6);
+  const sharedFunder = makePubkey(7);
+  const soloFunder = makePubkey(8);
+  const ta0 = makePubkey(10);
+  const ta1 = makePubkey(11);
+  const ta2 = makePubkey(12);
+  const ta3 = makePubkey(13);
+  const sysProg = '1'.repeat(32);
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  mockFetchImpl = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    const { method, params } = req;
+    let result = null;
+    if (method === 'getAccountInfo') {
+      result = {
+        value: {
+          owner: 'TokenzQdBN' + '2022',
+          data: {
+            program: 'spl-token-2022',
+            parsed: {
+              info: {
+                decimals: 6,
+                supply: '1000000',
+                mintAuthority: sharedFunder,
+                freezeAuthority: null,
+                extensions: [
+                  { extension: 'transferFeeConfig', state: { newerTransferFee: { transferFeeBasisPoints: 250 } } }
+                ]
+              }
+            }
+          }
+        }
+      };
+    } else if (method === 'getTokenLargestAccounts') {
+      result = {
+        value: [
+          { address: ta0, amount: '400000' },
+          { address: ta1, amount: '200000' },
+          { address: ta2, amount: '150000' },
+          { address: ta3, amount: '100000' }
+        ]
+      };
+    } else if (method === 'getMultipleAccounts' && params[1].encoding === 'jsonParsed') {
+      result = {
+        value: [
+          { data: { parsed: { info: { owner: lpOwner } } } },
+          { data: { parsed: { info: { owner: holder1 } } } },
+          { data: { parsed: { info: { owner: holder2 } } } },
+          { data: { parsed: { info: { owner: holder3 } } } }
+        ]
+      };
+    } else if (method === 'getMultipleAccounts' && params[1].encoding === 'base64') {
+      result = {
+        value: params[0].map(pk => pk === lpOwner
+          ? { owner: ammProgram, executable: false, data: ['AQID', 'base64'] }
+          : { owner: sysProg, executable: false, data: ['', 'base64'] }
+        )
+      };
+    } else if (method === 'getSignaturesForAddress') {
+      const target = params[0];
+      const slot = target === holder1 ? 485000100 : target === holder2 ? 485000101 : 485009999;
+      result = [
+        { signature: 'sig_' + target.slice(0, 8), slot, blockTime: nowSec - 1800 }
+      ];
+    } else if (method === 'getTransaction') {
+      const sig = params[0];
+      const isCluster = sig.includes(holder1.slice(0, 8)) || sig.includes(holder2.slice(0, 8));
+      const h = sig.includes(holder1.slice(0, 8)) ? holder1 : sig.includes(holder2.slice(0, 8)) ? holder2 : holder3;
+      const funder = isCluster ? sharedFunder : soloFunder;
+      result = {
+        slot: isCluster ? 485000100 : 485009999,
+        meta: { fee: 5000, preBalances: [500000000, 0], postBalances: [400000000 - 5000, 100000000] },
+        transaction: { message: { accountKeys: [funder, h] } }
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+  };
+
+  bEls.mintInput.value = sampleMint;
+  await bCtx.runLiveScan();
+
+  assert.equal(bEls.riskBadge.textContent, 'High risk signals');
+  assert.equal(bEls.lpShareText.textContent, '40.00%');
+  assert.equal(bEls.kpiTop10.textContent, '45.00%');
+  assert.equal(bEls.kpiFresh.textContent, '100.0% (3/3)');
+  assert.equal(bEls.kpiClusters.textContent, '1 funder / 1 slot');
+  assert.match(bEls.kpiAuth.textContent, /Mint ON/);
+  assert.match(bEls.kpiAuth.textContent, /transferFee\(250bps\)/);
+  // Ensure rendered cells shorten pubkeys rather than dumping raw 44-char strings
+  const firstHolderCell = bEls.holderRows.children[0].children[0].textContent;
+  assert(firstHolderCell.includes('…') && firstHolderCell.length <= 12, 'Rendered holder ID must be shortened');
+
+  // 6. HTTP 429 rate-limit upsell trigger
+  mockFetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
+  await bCtx.runLiveScan();
+  assert.match(bEls.scanError.textContent, /HTTP 429/);
+  assert.equal(bEls.rpcUpsell.classList.contains('hot'), true);
+
+  // 7. Jupiter Swap V2 quote preview (empty transaction guard + connected wallet signSwap)
+  let lastQuoteUrl = '';
+  mockFetchImpl = async url => {
+    lastQuoteUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        outAmount: '245000000',
+        priceImpactPct: '0.042',
+        transaction: ''
+      })
+    };
+  };
+  await bCtx.previewQuote();
+  assert(lastQuoteUrl.includes('amount=1000000000'), '1 SOL = 1e9 lamports expected');
+  assert.match(bEls.quoteOut.textContent, /245,000,000/);
+  assert.equal(bEls.swapBtn.hidden, true, 'swapBtn must stay hidden when transaction is empty');
+
+  // Now simulate connected wallet returning unsigned Base64 tx
+  const dummyTxBytes = Uint8Array.from({ length: 64 }, (_, i) => (i + 1) & 255);
+  const dummyB64 = Buffer.from(dummyTxBytes).toString('base64');
+  let signedPayload = null;
+  mockWindow.solana = {
+    isConnected: true,
+    publicKey: holder1,
+    request: async req => {
+      signedPayload = req;
+      return { signature: makePubkey(21) };
+    }
+  };
+  mockFetchImpl = async url => {
+    lastQuoteUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        outAmount: '245000000',
+        priceImpactPct: '0.042',
+        transaction: dummyB64
+      })
+    };
+  };
+  await bCtx.previewQuote();
+  assert(lastQuoteUrl.includes('taker=' + encodeURIComponent(holder1)), 'Connected pubkey must pass as taker');
+  assert.equal(bEls.swapBtn.hidden, false, 'swapBtn must unhide when valid unsigned transaction is returned');
+
+  await bCtx.signSwap();
+  assert.equal(signedPayload.method, 'signAndSendTransaction');
+  assert.equal(signedPayload.params.message, bCtx.encodeBase58(dummyTxBytes));
+  assert.match(bEls.quoteOut.textContent, /Submitted non-custodial swap/);
+
+  // In KR environment, previewQuote & signSwap must no-op immediately
+  mockTimezone = 'Asia/Seoul';
+  signedPayload = null;
+  await bCtx.signSwap();
+  assert.equal(signedPayload, null, 'KR geofence must block signSwap execution');
+
+  // ============================================================================
+  // Part 2: /hyperliquid-builder-fees/index.html
+  // ============================================================================
+  const hlPath = path.resolve(__dirname, '../website/dist/hyperliquid-builder-fees/index.html');
+  const hlHtml = fs.readFileSync(hlPath, 'utf8');
+  assert(hlHtml.includes("connect-src 'none'"), 'Hyperliquid audit page must have connect-src none');
+  assert(!hlHtml.includes('.innerHTML'), 'Hyperliquid audit page must not use innerHTML');
+  assert(hlHtml.includes('ref=b2df449e-188e-434f-9f4f-9c749f20cf4b'), 'CoinAPI referral link required');
+  for (const appName of [
+    'Phantom Perps', 'Pump.fun Perps', 'Rabby Perps', 'Axiom Perps',
+    'Dreamcash', 'PvP.trade', 'Bullpen', 'Nansen Perps',
+    'Fomo Perps', 'Dexari', 'Coinpilot Perps'
+  ]) {
+    assert(hlHtml.includes(appName), `Missing audited builder row: ${appName}`);
+  }
+
+  const hlSrc = hlHtml.split('<script>')[1].split('</script>')[0];
+  const hEls = {};
+  hEls.hlVol = makeEl('input'); hEls.hlVol.value = '500000';
+  hEls.hlRate = makeEl('select'); hEls.hlRate.value = '4.68';
+  const hCtx = {
+    document: { getElementById: id => (hEls[id] ??= makeEl()) }
+  };
+  vm.runInNewContext(hlSrc, hCtx);
+
+  assert.equal(hEls.hlMonthly.textContent, '$234.00 / month');
+  assert.match(hEls.hlAnnual.textContent, /\$2,808\.00 \/ year/);
+
+  hEls.hlVol.value = '1000000';
+  hEls.hlRate.value = '9.12';
+  hCtx.calcDrag();
+  assert.equal(hEls.hlMonthly.textContent, '$912.00 / month');
+  assert.match(hEls.hlAnnual.textContent, /\$10,944\.00 \/ year/);
+
+  hEls.hlRate.value = '0';
+  hCtx.calcDrag();
+  assert.equal(hEls.hlMonthly.textContent, '$0.00 / month');
+
+  console.log('Track 2 bundle scanner, KR geofence, Jupiter V2 non-custodial flow, and 11-app Hyperliquid fee audit verified.');
+})().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

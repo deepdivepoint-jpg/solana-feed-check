@@ -152,13 +152,15 @@ assert.equal(els.quantity.textContent, '43,200');
 assert.match(els.gap.textContent, /450 missed slots/);
 assert.equal(els.unit.textContent, '$1.25');
 
-// 7. Full SEO, JSON-LD, Canonical, Sitemap & .nojekyll verification across all 6 pages
+// 7. Full SEO, JSON-LD, Canonical, Sitemap & .nojekyll verification across all 8 pages
 const distDir = path.resolve(__dirname, '../website/dist');
 const owner = 'deepdivepoint-jpg';
 const siteBase = 'https://' + owner + '.github.io';
 const pages = [
   ['index.html', siteBase + '/'],
   ['solana-rpc-pricing/index.html', siteBase + '/solana-rpc-pricing/'],
+  ['solana-bundle-check/index.html', siteBase + '/solana-bundle-check/'],
+  ['hyperliquid-builder-fees/index.html', siteBase + '/hyperliquid-builder-fees/'],
   ['solana-rpc-check/index.html', siteBase + '/solana-rpc-check/'],
   ['yellowstone-grpc-replay/index.html', siteBase + '/yellowstone-grpc-replay/'],
   ['solana-price-api-batching/index.html', siteBase + '/solana-price-api-batching/'],
@@ -175,10 +177,11 @@ for (const [relFile, expectedUrl] of pages) {
   assert(!pageHtml.includes('chatgpt.site'), `${relFile} still references chatgpt.site`);
   assert(pageHtml.includes(`rel="canonical" href="${expectedUrl}"`), `${relFile} missing canonical ${expectedUrl}`);
   assert(pageHtml.includes(`property="og:url" content="${expectedUrl}"`), `${relFile} missing og:url ${expectedUrl}`);
+  assert(sitemap.includes(`<loc>${expectedUrl}</loc>`), `sitemap.xml missing ${expectedUrl}`);
   const ldMatch = pageHtml.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
   assert(ldMatch, `${relFile} missing JSON-LD structured data`);
   const parsedLd = JSON.parse(ldMatch[1]);
   assert(parsedLd['@context'] && parsedLd['@context'].includes('schema.org'), `${relFile} invalid JSON-LD @context`);
 }
 
-console.log('Hub & SEO checks passed: 5 providers, 3 affiliate links, 6 JSON-LD schemas, canonicals, and sitemap verified');
+console.log('Hub & SEO checks passed: 5 providers, 3 affiliate links, 8 JSON-LD schemas, canonicals, and sitemap verified');

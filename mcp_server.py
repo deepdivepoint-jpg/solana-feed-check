@@ -9,10 +9,11 @@ import sys
 from feedcheck import budget, replay
 from rpc_cost import STREAM_MODES, compare_providers
 import slotcheck
+import token_forensics
 
 SERVER_INFO = {
     "name": "solana-feed-check",
-    "version": "0.3.0",
+    "version": "0.4.0",
 }
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
@@ -338,6 +339,33 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "inspect_solana_token_forensics",
+        "description": "Run a 3-layer read-only on-chain forensic check on a Solana SPL or Token-2022 mint: mint/freeze authorities & risky extensions, non-LP top holder concentration & fresh-wallet ratio, shared upstream SOL funder clusters, and coordinated same-slot bundles (returns anonymized IDs only).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mint": {
+                    "type": "string",
+                    "description": "Solana SPL or Token-2022 mint Base58 address (32-44 chars).",
+                },
+                "max_holders": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "default": 8,
+                    "description": "Number of top non-program EOA holders to trace (1-20).",
+                },
+                "rpc_url": {
+                    "type": "string",
+                    "default": token_forensics.DEFAULT_PUBLIC_RPC,
+                    "description": "Optional HTTPS Solana JSON-RPC endpoint URL.",
+                },
+            },
+            "required": ["mint"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -376,6 +404,14 @@ def call_tool(name, arguments):
         if not 0 <= slot < 2**64:
             raise ValueError("slot must be an unsigned 64-bit integer")
         return slotcheck.compare(slot)
+    if name == "inspect_solana_token_forensics":
+        if "mint" not in args:
+            raise ValueError("mint is required")
+        return token_forensics.inspect_token(
+            mint=str(args["mint"]).strip(),
+            max_holders=int(args.get("max_holders", 8)),
+            rpc_url=str(args.get("rpc_url", token_forensics.DEFAULT_PUBLIC_RPC)).strip(),
+        )
     raise KeyError(f"Unknown tool: {name}")
 
 
