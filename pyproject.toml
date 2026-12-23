@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "solana-feed-check"
+version = "0.4.1"
+description = "Diagnose Solana RPC replies, size feed workloads and compare market data captures."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/deepdivepoint-jpg/solana-feed-check"
+
+[project.scripts]
+solana-feed-check = "mcp_server:serve_stdio"
+solana-feed-compare = "feedcheck:main"
+solana-rpc-cost = "rpc_cost:main"
+
+[tool.setuptools]
+py-modules = ["feedcheck", "mcp_server", "rpc_cost", "slotcheck", "token_forensics"]
+include-package-data = false

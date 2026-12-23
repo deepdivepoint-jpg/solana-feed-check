@@ -3,8 +3,16 @@
 Compare two market data captures before buying a stream, diagnose Solana JSON-RPC errors offline, compare monthly RPC and Yellowstone gRPC bills across five providers, and check whether a stream disconnect still fits your replay window.
 
 - **Zero dependencies**: Python 3.9+, standard library only (`pip install` not required).
-- **Privacy & zero telemetry**: Offline calculators and response diagnostics run locally. Only the optional `slotcheck.py` probe queries public mainnet RPCs with a slot integer.
+- **Privacy & zero telemetry**: Offline calculators and response diagnostics run locally. Slot probes query two public endpoints. Token forensics sends the mint and related account and transaction lookups to the selected RPC. Never paste secrets into an assistant or use credentials in a shared URL.
 - **MCP Server included**: Plug directly into **Claude Code**, **Cursor**, **Claude Desktop**, or **Windsurf** via `mcp_server.py`.
+
+## Start with one question
+
+| Problem | First action | Next check |
+|---|---|---|
+| Two exports have the same row count | Run `python3 feedcheck.py compare reference.csv candidate.csv` from the clone | Expect four matching IDs in the example. [Compare your own captures locally](https://deepdivepoint-jpg.github.io/compare-crypto-data/?src=github). |
+| Transaction missing or HTTP 429 | Ask your MCP client to diagnose a redacted reply offline | [Check history and request limits](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github). |
+| Considering a higher RPC tier | Run `python3 rpc_cost.py --standard 10000000 --history 0 --heavy 0 --rps 45 --stream none` | [Edit this 10M-call example](https://deepdivepoint-jpg.github.io/?src=github#light) and check method limits. |
 
 ## Use as an MCP Server (Claude Code, Cursor, Claude Desktop)
 
@@ -57,11 +65,13 @@ python3 rpc_cost.py --standard 15000000 --history 5000000 --heavy 1000000 --rps 
 
 - `--standard`: monthly standard calls (`getAccountInfo`, `getBalance`, `getSlot`, `sendTransaction`)
 - `--history`: monthly historical transaction reads (`getTransaction`, `getSignaturesForAddress`)
-- `--heavy`: monthly block or heavy scans (`getProgramAccounts`, DAS API, `getBlock`)
+- `--heavy`: monthly count for one method. Select with --heavy-method, default getBlock (also getProgramAccounts or getAsset)
 - `--rps`: peak requests per second required
 - `--stream`: `none`, `yellowstone_grpc`, or `shred_stream`
 
-When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also computes a `split_stack` combination (pairing the lowest-cost flat/credit REST provider with a standalone stream) whenever splitting lowers total monthly spend.
+Prices are planning estimates. [Solana Tracker](https://www.solanatracker.io/solana-rpc), [Helius](https://www.helius.dev/pricing) and [QuickNode](https://www.quicknode.com/api-credits/sol) assign different weights. Method limits can be lower than the RPS shown. GetBlock CU weights are approximate.
+
+When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also computes a `split_stack` combination (pairing the lowest-cost flat/credit REST provider with a standalone stream) when supported. Positive savings indicate a cheaper combination. Verify method caps and history coverage before purchasing.
 
 ## Diagnose a missing Solana transaction
 
@@ -105,12 +115,14 @@ python3 feedcheck.py budget 101 60 --batch 100 --cap 200000
 python3 feedcheck.py replay 500000 510040 --window 10000
 python3 -m unittest
 node test_rpc.cjs
-node test_hub.cjs
-node test_bundle.cjs
 ```
+
+The additional website integration tests (`test_hub.cjs` and `test_bundle.cjs`) require a sibling website checkout with its dist directory.
 
 Each CSV capture must start with `event_id,received_ms` (one row per observation, no credentials or raw payloads).
 
 [Multi-RPC & gRPC Cost Hub](https://deepdivepoint-jpg.github.io/?src=github) · [Token Bundle & Funding Scanner](https://deepdivepoint-jpg.github.io/solana-bundle-check/?src=github) · [Hyperliquid Perp Fee Audit](https://deepdivepoint-jpg.github.io/hyperliquid-builder-fees/?src=github) · [Dec 2026 RPC Pricing Benchmarks](https://deepdivepoint-jpg.github.io/solana-rpc-pricing/?src=github) · [Replay Checklist](https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/) · [Historical Trade Data Checklist](https://deepdivepoint-jpg.github.io/compare-crypto-data/)
 
 DeepDive Point maintains this toolkit. The Python CLI tools and MCP server contain no referral codes, telemetry, or hidden fee injection. Our web comparison pages and `rpc-check.html` include clearly labeled affiliate links (`Ad`) where paid subscriptions may earn us a commission at no extra cost to you.
+
+<!-- mcp-name: io.github.deepdivepoint-jpg/solana-feed-check -->

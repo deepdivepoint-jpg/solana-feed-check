@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.deepdivepoint-jpg/solana-feed-check",
+  "title": "Solana Feed Check",
+  "description": "Diagnose Solana RPC errors, size workloads and inspect SPL token holders with read-only queries.",
+  "repository": {"url": "https://github.com/deepdivepoint-jpg/solana-feed-check", "source": "github"},
+  "version": "0.4.1",
+  "packages": [{
+    "registryType": "pypi",
+    "identifier": "solana-feed-check",
+    "version": "0.4.1",
+    "transport": {"type": "stdio"}
+  }]
+}
