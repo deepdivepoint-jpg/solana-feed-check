@@ -62,6 +62,7 @@ let mockTimezone = 'UTC';
 let mockLanguages = ['en-US'];
 let mockFetchImpl = async () => { throw new Error('unexpected fetch'); };
 const mockWindow = {};
+let offset=0, expirePreview;
 
 const bCtx = {
   document: {
@@ -78,6 +79,9 @@ const bCtx = {
     get language() { return mockLanguages[0] || 'en-US'; }
   },
   window: mockWindow,
+  AbortController, clearTimeout,
+  setTimeout(fn,ms){if(ms===15000){expirePreview=fn;return 0}return setTimeout(fn,ms)},
+  Date: class extends Date {static now(){return Date.now()+offset}},
   URLSearchParams,
   atob: b64 => Buffer.from(b64, 'base64').toString('binary'),
   fetch: (...args) => mockFetchImpl(...args)
@@ -153,7 +157,7 @@ assert.equal(bEls.krGuardNotice.hidden, true);
           owner: 'TokenzQdBN' + '2022',
           data: {
             program: 'spl-token-2022',
-            parsed: {
+            parsed: {type:'mint',
               info: {
                 decimals: 6,
                 supply: '1000000',
@@ -232,63 +236,43 @@ assert.equal(bEls.krGuardNotice.hidden, true);
   assert.match(bEls.scanError.textContent, /HTTP 429/);
   assert.equal(bEls.rpcUpsell.classList.contains('hot'), true);
 
-  // 7. Jupiter Swap V2 quote preview (empty transaction guard + connected wallet signSwap)
-  let lastQuoteUrl = '';
-  mockFetchImpl = async url => {
-    lastQuoteUrl = String(url);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        outAmount: '245000000',
-        priceImpactPct: '0.042',
-        transaction: ''
-      })
-    };
+  // Quotes must stay read-only even with an injected provider.
+  Object.defineProperty(mockWindow,'solana',{get(){throw Error('Unexpected wallet access')}});
+  assert(!bundleSrc.includes('signAndSendTransaction'));
+  const response = (url, changes={}) => {
+    const params = new URL(url).searchParams;
+    assert.deepEqual([...params.keys()],['inputMint','outputMint','amount']);
+    return {ok:true,json:async()=>({...Object.fromEntries(params),inAmount:params.get('amount'),outAmount:'245000000',feeBps:2,transaction:null,...changes})};
   };
-  await bCtx.previewQuote();
-  assert(lastQuoteUrl.includes('amount=1000000000'), '1 SOL = 1e9 lamports expected');
-  assert.match(bEls.quoteOut.textContent, /245,000,000/);
-  assert.equal(bEls.swapBtn.hidden, true, 'swapBtn must stay hidden when transaction is empty');
-
-  // Now simulate connected wallet returning unsigned Base64 tx
-  const dummyTxBytes = Uint8Array.from({ length: 64 }, (_, i) => (i + 1) & 255);
-  const dummyB64 = Buffer.from(dummyTxBytes).toString('base64');
-  let signedPayload = null;
-  mockWindow.solana = {
-    isConnected: true,
-    publicKey: holder1,
-    request: async req => {
-      signedPayload = req;
-      return { signature: makePubkey(21) };
-    }
-  };
-  mockFetchImpl = async url => {
-    lastQuoteUrl = String(url);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        outAmount: '245000000',
-        priceImpactPct: '0.042',
-        transaction: dummyB64
-      })
-    };
-  };
-  await bCtx.previewQuote();
-  assert(lastQuoteUrl.includes('taker=' + encodeURIComponent(holder1)), 'Connected pubkey must pass as taker');
-  assert.equal(bEls.swapBtn.hidden, false, 'swapBtn must unhide when valid unsigned transaction is returned');
-
-  await bCtx.signSwap();
-  assert.equal(signedPayload.method, 'signAndSendTransaction');
-  assert.equal(signedPayload.params.message, bCtx.encodeBase58(dummyTxBytes));
-  assert.match(bEls.quoteOut.textContent, /Submitted non-custodial swap/);
-
-  // In KR environment, previewQuote & signSwap must no-op immediately
-  mockTimezone = 'Asia/Seoul';
-  signedPayload = null;
-  await bCtx.signSwap();
-  assert.equal(signedPayload, null, 'KR geofence must block signSwap execution');
+  const quote=async()=>{offset+=3000;await bCtx.previewQuote()};
+  mockFetchImpl=async url=>response(url);
+  await quote();
+  assert.match(bEls.quoteOut.textContent,/245,000,000/);
+  assert.equal(bEls.swapBtn.hidden,true);
+  assert.equal(bEls.swapBtn.disabled,true);
+  expirePreview();
+  assert.match(bEls.quoteOut.textContent,/expired/);
+  assert.equal(bEls.swapBtn.hidden,true);
+  await quote();
+  for(const id of ['mintInput','payAsset','payAmount']){
+    bEls[id].oninput();
+    assert.equal(bEls.quoteOut.textContent,'');
+    await quote();
+  }
+  for(const change of [{transaction:'unexpected'},{outputMint:'other'},{inAmount:'3'},{outAmount:'0'},{errorCode:1},{feeBps:-1}]){
+    mockFetchImpl=async url=>response(url,change);
+    await quote();assert.match(bEls.quoteOut.textContent,/No valid/);
+    assert.equal(bEls.swapBtn.hidden,true);
+  }
+  let finish,calls=0;
+  mockFetchImpl=url=>new Promise(resolve=>{calls++;finish=()=>resolve(response(url))});
+  const pending=quote();await quote();assert.equal(calls,1);
+  bEls.payAsset.onchange();finish();await pending;assert.equal(bEls.quoteOut.textContent,'');
+  mockFetchImpl=async()=>({ok:false,status:429});await quote();assert.match(bEls.quoteOut.textContent,/429/);
+  mockTimezone='Asia/Seoul';mockFetchImpl=async()=>{calls++;throw Error()};
+  await quote();mockTimezone='UTC';mockLanguages=['en-US','ko-KR'];await quote();
+  assert.equal(calls,1);assert.equal(bEls.swapPanel.hidden,true);
+  assert.equal(bEls.quoteOut.textContent,'');
 
   // ============================================================================
   // Part 2: /hyperliquid-builder-fees/index.html
@@ -328,7 +312,7 @@ assert.equal(bEls.krGuardNotice.hidden, true);
   hCtx.calcDrag();
   assert.equal(hEls.hlMonthly.textContent, '$0.00 / month');
 
-  console.log('Track 2 bundle scanner, KR geofence, Jupiter V2 non-custodial flow, and 11-app Hyperliquid fee audit verified.');
+  console.log('Track 2 bundle scanner, KR geofence, Jupiter V2 read-only previews, and 11-app Hyperliquid fee audit verified.');
 })().catch(err => {
   console.error(err);
   process.exit(1);
