@@ -4,11 +4,11 @@
   "title": "Solana Feed Check",
   "description": "Diagnose Solana RPC errors, size workloads and inspect SPL token holders with read-only queries.",
   "repository": {"url": "https://github.com/deepdivepoint-jpg/solana-feed-check", "source": "github"},
-  "version": "0.4.1",
+  "version": "0.4.2",
   "packages": [{
     "registryType": "pypi",
     "identifier": "solana-feed-check",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "transport": {"type": "stdio"}
   }]
 }
