@@ -20,7 +20,7 @@ Compare two market data captures before buying a stream, diagnose Solana JSON-RP
 
 | MCP Tool | What it checks | Network calls |
 |---|---|---|
-| `estimate_solana_rpc_costs` | Monthly bill, credit multipliers (QuickNode 30x, Helius 10x DAS/GPA, Solana Tracker 1x/2x, flat-rate SwiftNodes & GetBlock), overages, and split-stack savings | None (offline) |
+| `estimate_solana_rpc_costs` | Monthly bill, credit multipliers (QuickNode 30x/60x, Helius 10x DAS/GPA, Solana Tracker 1x/2x/10x, flat-rate SwiftNodes & GetBlock), overages, and split-stack savings | None (offline) |
 | `diagnose_solana_rpc_response` | Redacted `getTransaction` / `getBlock` replies (`-32015` Transaction V1 ceiling, `null`, `-32001` pruned ledger, `HTTP 429`, `meta.err`) | None (offline) |
 | `check_yellowstone_replay_window` | Slot distance vs provider replay buffer (e.g., 10,000 slots) after a gRPC disconnect | None (offline) |
 | `estimate_price_polling_budget` | 30-day token price polling volume, partial-batch cliffs (100 vs 101 tokens), and minimum safe refresh interval | None (offline) |
