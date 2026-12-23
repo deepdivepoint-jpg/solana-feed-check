@@ -38,9 +38,9 @@ label,summary{font-weight:650;font-size:.94rem}small{display:block;font-size:.88
 summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{background:#ecf2f9;padding:12px;white-space:pre-wrap;border-radius:8px}footer{padding:23px 0 44px;font-size:.92rem}
 @media(max-width:790px){.grid{grid-template-columns:1fr}header{gap:12px;padding:16px 0}.hero{padding:24px 0 18px}.panel{padding:20px}.fields{gap:8px}.line{gap:6px}nav{gap:13px}.hero p{font-size:1rem}nav a{font-size:.87rem}}
 @media(max-width:420px){.panel{padding:16px}.fields{grid-template-columns:1fr}.samples button{padding:.5rem}.tools{gap:8px}}
-</style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Solana RPC Check — Diagnose getTransaction null, -32015 and HTTP 429","url":"https://deepdivepoint-jpg.github.io/solana-rpc-check/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why did getTransaction return -32015?","acceptedAnswer":{"@type":"Answer","text":"Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain."}},{"@type":"Question","name":"What if getTransaction returns null on only one RPC?","acceptedAnswer":{"@type":"Answer","text":"On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown."}},{"@type":"Question","name":"How do I check a historical block or HTTP 429?","acceptedAnswer":{"@type":"Answer","text":"Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly."}}]}]}</script></head><body>
+[hidden]{display:none!important}.grid>*{min-width:0}#next{overflow-wrap:anywhere}#out:target{outline:2px solid #86efd5}</style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Solana RPC Check — Diagnose getTransaction null, -32015 and HTTP 429","url":"https://deepdivepoint-jpg.github.io/solana-rpc-check/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why did getTransaction return -32015?","acceptedAnswer":{"@type":"Answer","text":"Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain."}},{"@type":"Question","name":"What if getTransaction returns null on only one RPC?","acceptedAnswer":{"@type":"Answer","text":"On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown."}},{"@type":"Question","name":"How do I check a historical block or HTTP 429?","acceptedAnswer":{"@type":"Answer","text":"Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly."}}]}]}</script></head><body>
 <header><a class="brand" href="https://deepdivepoint-jpg.github.io/"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#143861"/><path d="M7 11L20 19 33 11M7 19L20 27 33 19" fill="none" stroke="#80ecd7" stroke-width="3.4" stroke-linejoin="round"/><circle cx="20" cy="33" r="2" fill="white"/></svg>DeepDive Point</a><nav><a href="https://deepdivepoint-jpg.github.io/solana-rpc-pricing/">RPC pricing</a><a href="#capacity">RPC limits</a><a href="#cases">Field notes</a><a href="https://github.com/deepdivepoint-jpg/solana-feed-check">GitHub</a></nav></header>
-<main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC Check</h1><p>Missing a transaction? Compare two replies and get the next check to run.</p></section>
+<main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC Check</h1><p>Choose an example or paste a redacted reply. Check the cause before changing providers.</p></section>
 <div class="grid"><section class="panel"><div class="line"><h2>RPC responses</h2><span class="check"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg>Runs locally</span></div>
 <div class="samples" aria-label="Load an example"><button data-id="0">-32015</button><button data-id="1">null</button><button data-id="2">429</button><button data-id="3">-32001</button><button data-id="4">meta.err</button></div>
 <label for="a">First response</label>
@@ -49,15 +49,15 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{b
 <textarea id="b" rows="2" maxlength="524288" spellcheck="false" autocomplete="off" placeholder="Same transaction or block, same cluster"></textarea>
 <small>Use redacted getTransaction or getBlock replies. Omit keys, signatures and URLs. Inputs stay in this tab.</small>
 <div class="tools"><button class="primary" id="run">Diagnose</button><button id="clear">Clear</button><span id="mode"></span></div></section>
-<section class="panel" id="out" aria-live="polite" aria-atomic="true">
+<section class="panel" id="out" tabindex="-1" aria-live="polite" aria-atomic="true">
 <div><div class="eyebrow" id="label">Diagnosis</div><h2 id="title"></h2><div id="trace" class="trace"></div><p id="why"></p><h3 id="nextLabel">Next check</h3><p id="next"></p></div>
 <div class="tools"><button id="copy">Copy summary</button><a id="more" href="#cases">See field notes</a></div></section></div>
 <section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Will the free tier fit?</h2>
 <p>Estimate a 30-day Solana Tracker workload. Each getBlock call costs two credits. Both monthly usage and peak request rate matter.</p>
 <div class="fields"><label>Block calls per day<input type="number" min="0" max="100000000" step="1" id="daily" value="8000"></label><label>Peak block calls / sec<input type="number" min="0" max="1000000" step="any" id="peak" value="1"></label></div>
 <small>Assumes getBlock only. Count retries. Other methods share the account budget. <a href="https://www.solanatracker.io/solana-rpc">Rate table</a> checked 21 Dec 2026.</small></div>
-<div class="fit"><strong id="plan"></strong><p id="cost"></p><a href="https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/">Recovering a gRPC stream?</a><small>Ad · We may earn a commission if you buy a paid plan through the link below. Test your exact history range first.</small>
-<a class="btn" href="https://www.solanatracker.io/solana-rpc?ref=e4efzmwv" rel="sponsored noreferrer" id="offer">Compare RPC plans</a></div></section>
+<div class="fit"><strong id="plan"></strong><p id="cost"></p><a href="https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/">Recovering a gRPC stream?</a><a id="compareAll" href="https://deepdivepoint-jpg.github.io/#rpc-compare">Compare five providers for mixed workloads →</a><small id="paidNote" hidden>Ad · We may earn a commission if you buy a paid plan through the link below. Test your exact history range first.</small>
+<a class="btn" href="https://www.solanatracker.io/solana-rpc?ref=e4efzmwv" rel="sponsored noreferrer" id="offer" hidden>Check Solana Tracker limits</a></div></section>
 <section class="panel below" id="cases"><div class="eyebrow">Field notes · 21 Dec 2026</div><h2 style="margin:10px 0">What we could reproduce</h2>
 <p>We compared 16 recent and 16 older finalized slots on two public mainnet endpoints, sampling one transaction per slot. The examples above are shortened illustrations. These selected observations cannot establish an outage rate or a provider ranking.</p>
 <details open><summary>Why did getTransaction return -32015?</summary>
@@ -239,8 +239,8 @@ function render(parts,items){
  items.forEach((x,i)=>{if(i){const l=document.createElement('span');l.className='sep';trace.append(l)}
  const c=document.createElement('code');c.textContent=(i?'B · ':'A · ')+x.tag;trace.append(c)});
  trace.hidden=!items.length;['title','why','next'].forEach((k,i)=>$(k).textContent=parts[i]);
- const cap=items.some(x=>['limit','history','missing'].includes(x.k));
- $('more').href=cap?'#capacity':'#cases';$('more').textContent=cap?'Check RPC limits':'See field notes';
+ const cap=!items.some(x=>['fail','unknown','invalid'].includes(x.k))&&items.some(x=>['limit','history','missing'].includes(x.k));
+ $('more').href=cap?'#capacity':'#cases';$('more').textContent=cap?'Size a getBlock backfill':'See field notes';
  report=items.length?[$('mode').textContent,...items.map(x=>x.tag),...parts].join('\n'):'';
 }
 function run(){
@@ -252,19 +252,22 @@ function example(n){
  const [a,b]=cases[n];$('a').value=JSON.stringify(a);$('b').value=b===null?'':JSON.stringify(b);
  buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',i===n));$('mode').textContent='Example';run()
 }
-buttons.forEach((btn,i)=>btn.onclick=()=>example(i));
+buttons.forEach((btn,i)=>btn.onclick=()=>{example(i);if(innerWidth<790)$('out').focus()});
 function reset(){buttons.forEach(btn=>btn.setAttribute('aria-pressed',false));$('mode').textContent='Your input';render(notes.dirty,[])}
 for(let k of ['a','b'])$(k).oninput=reset;
 $('clear').onclick=()=>{$('a').value=$('b').value='';reset();$('a').focus()};
 $('run').onclick=()=>{run();if(innerWidth<790)$('out').scrollIntoView({block:'nearest'})};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('copy').textContent='Copied'}catch{window.prompt('Copy this redacted summary',report)}};
 function fit(){
+ $('offer').hidden=$('paidNote').hidden=true;
  const d=$('daily').valueAsNumber,r=$('peak').valueAsNumber,c=d*60;
  if(!Number.isFinite(d+r)||!$('daily').validity.valid||!$('peak').validity.valid||d>r*86400){
  $('plan').textContent='Check your inputs';$('cost').textContent='Enter a nonnegative daily count and a peak rate high enough to handle that volume in a day.';return}
  const tier=[['Free',0,500000,1],['Developer',39,20000000,30],['Growth',129,75000000,50],['Business',399,200000000,100],['Professional',799,500000000,200]].find(t=>c<=t[2]&&r<=t[3]);
+ $('offer').hidden=$('paidNote').hidden=!tier||tier[1]===0||d===0;
  $('plan').textContent=tier?tier[0]+' · €'+tier[1]+'/month':'Above listed base limits';
  $('cost').textContent=c.toLocaleString('en-US')+' credits per month. '+(tier?'Smallest listed base plan that fits. Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
 }
 $('daily').oninput=$('peak').oninput=fit;fit();example(0);
+if(typeof location!=='undefined'&&location.hash==='#429')example(2);
 </script></body></html>

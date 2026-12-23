@@ -9,6 +9,8 @@ import json
 import math
 
 DEFAULT_EUR_USD = 1.08
+# Solana Tracker / Helius / QuickNode
+WEIGHTS = {"getBlock": (2, 1, 30), "getProgramAccounts": (10, 10, 30), "getAsset": (1, 10, 60)}
 STREAM_MODES = ("none", "yellowstone_grpc", "shred_stream")
 
 
@@ -71,9 +73,8 @@ def estimate_swiftnodes(std, hist, heavy, peak_rps, stream_mode):
     )
 
 
-def estimate_solana_tracker(std, hist, heavy, peak_rps, stream_mode, eur_usd=DEFAULT_EUR_USD):
-    # Published weights: standard=1, getTransaction/history=1, getBlock/heavy=2
-    credits = std * 1 + hist * 1 + heavy * 2
+def estimate_solana_tracker(std, hist, heavy, peak_rps, stream_mode, eur_usd=DEFAULT_EUR_USD, method="getBlock"):
+    credits = std * 1 + hist * 1 + heavy * WEIGHTS[method][0]
     if stream_mode == "shred_stream":
         return dict(
             provider="Solana Tracker",
@@ -81,16 +82,14 @@ def estimate_solana_tracker(std, hist, heavy, peak_rps, stream_mode, eur_usd=DEF
             supported=False,
             reason="Offers Yellowstone gRPC (€200/mo), not raw UDP shred streams.",
             billed_units=credits,
-            unit_label="credits (1 std / 1 tx-history / 2 block-heavy)",
+            unit_label=f"credits ({method} x{WEIGHTS[method][0]})",
         )
-    stream_eur = 200.0 if stream_mode == "yellowstone_grpc" else 0.0
     tiers = [
         ("Free", 0.0, 500_000, 5, None),
         ("Developer", 39.0, 20_000_000, 50, 2.34),
         ("Growth", 129.0, 75_000_000, 150, 2.06),
         ("Business", 399.0, 200_000_000, 300, 2.39),
-        ("Professional", 799.0, 500_000_000, 500, 1.92),
-        ("Dedicated Node", 749.0, math.inf, math.inf, 0.0),
+        ("Professional", 799.0, 500_000_000, 750, 1.92),
     ]
     options = []
     for name, base, inc, rps_cap, topup in tiers:
@@ -102,6 +101,8 @@ def estimate_solana_tracker(std, hist, heavy, peak_rps, stream_mode, eur_usd=DEF
             over = ceil_millions(credits - int(inc)) * topup
         else:
             continue
+        bundled = name in ("Business", "Professional")
+        stream_eur = 200.0 if stream_mode == "yellowstone_grpc" and not bundled else 0.0
         total_eur = round(base + over + stream_eur, 2)
         label = name + (" + Yellowstone gRPC" if stream_eur else "")
         options.append(
@@ -116,12 +117,15 @@ def estimate_solana_tracker(std, hist, heavy, peak_rps, stream_mode, eur_usd=DEF
             )
         )
     best = _pick_best(options)
+    if not best:
+        return dict(provider="Solana Tracker", currency="EUR", supported=False,
+                    reason="Confirm dedicated pricing above 750 RPS.", billed_units=credits, unit_label="credits")
     return dict(
         provider="Solana Tracker",
         currency="EUR",
         supported=True,
         billed_units=credits,
-        unit_label="credits (1 std / 1 tx-history / 2 block-heavy)",
+        unit_label=f"credits ({method} x{WEIGHTS[method][0]})",
         notes="History getTransaction reads cost 1 credit; getBlock costs 2 credits. Standalone Yellowstone gRPC has a 10,000-slot replay buffer.",
         **best,
     )
@@ -190,9 +194,9 @@ def estimate_getblock(std, hist, heavy, peak_rps, stream_mode):
     )
 
 
-def estimate_helius(std, hist, heavy, peak_rps, stream_mode):
+def estimate_helius(std, hist, heavy, peak_rps, stream_mode, method="getBlock"):
     # Official Helius weights: standard RPC & getTransaction/getBlock = 1 credit; DAS, getProgramAccounts, getTransactionsForAddress = 10 credits. Overage = $5 / 1M credits.
-    credits = std * 1 + hist * 1 + heavy * 10
+    credits = std * 1 + hist * 1 + heavy * WEIGHTS[method][1]
     tiers = [
         ("Free", 0.0, 1_000_000, 10, False, False, None),
         ("Developer", 49.0, 10_000_000, 50, True, False, None),
@@ -231,21 +235,21 @@ def estimate_helius(std, hist, heavy, peak_rps, stream_mode):
             supported=False,
             reason="Peak RPS exceeds 500 RPS shared ceiling (dedicated node from $2,900/mo or +$100 per 100 RPS block on Pro).",
             billed_units=credits,
-            unit_label="credits (1 std·tx / 10x DAS·GPA·wallet-history)",
+            unit_label=f"credits ({method} x{WEIGHTS[method][1]})",
         )
     return dict(
         provider="Helius",
         currency="USD",
         supported=True,
         billed_units=credits,
-        unit_label="credits (1 std·tx / 10x DAS·GPA·wallet-history)",
+        unit_label=f"credits ({method} x{WEIGHTS[method][1]})",
         notes="Standard RPC and getTransaction cost 1 credit; DAS, getProgramAccounts, and getTransactionsForAddress cost 10 credits. Mainnet gRPC starts at Business ($499).",
         **best,
     )
 
 
-def estimate_quicknode(std, hist, heavy, peak_rps, stream_mode):
-    credits = (std + hist) * 30 + heavy * 60
+def estimate_quicknode(std, hist, heavy, peak_rps, stream_mode, method="getBlock"):
+    credits = (std + hist) * 30 + heavy * WEIGHTS[method][2]
     if stream_mode == "shred_stream":
         return dict(
             provider="QuickNode",
@@ -253,7 +257,7 @@ def estimate_quicknode(std, hist, heavy, peak_rps, stream_mode):
             supported=False,
             reason="Offers Yellowstone gRPC ($499 add-on or Scale+ included), not raw UDP shred streams.",
             billed_units=credits,
-            unit_label="API credits (30x per Solana call, 60x heavy)",
+            unit_label=f"API credits ({method} x{WEIGHTS[method][2]})",
         )
     tiers = [
         ("Build", 49.0, 80_000_000, 50, 0.62, 499.0),
@@ -287,14 +291,14 @@ def estimate_quicknode(std, hist, heavy, peak_rps, stream_mode):
             supported=False,
             reason="Peak RPS exceeds 500 RPS Business tier (Enterprise quote required).",
             billed_units=credits,
-            unit_label="API credits (30x per Solana call, 60x heavy)",
+            unit_label=f"API credits ({method} x{WEIGHTS[method][2]})",
         )
     return dict(
         provider="QuickNode",
         currency="USD",
         supported=True,
         billed_units=credits,
-        unit_label="API credits (30x per Solana call, 60x heavy)",
+        unit_label=f"API credits ({method} x{WEIGHTS[method][2]})",
         notes="30 API credits per standard Solana call (~2.66M calls on $49 Build). No permanent free tier after 1-month trial.",
         **best,
     )
@@ -307,7 +311,10 @@ def compare_providers(
     peak_rps=45.0,
     stream_mode="none",
     eur_usd=DEFAULT_EUR_USD,
+    heavy_method="getBlock",
 ):
+    if not isinstance(heavy_method, str) or heavy_method not in WEIGHTS:
+        raise ValueError("Unsupported heavy_method")
     for name, val in (
         ("standard_calls", standard_calls),
         ("history_calls", history_calls),
@@ -325,10 +332,10 @@ def compare_providers(
 
     rows = [
         estimate_swiftnodes(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode),
-        estimate_solana_tracker(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode, eur_usd),
+        estimate_solana_tracker(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode, eur_usd, heavy_method),
         estimate_getblock(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode),
-        estimate_helius(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode),
-        estimate_quicknode(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode),
+        estimate_helius(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode, heavy_method),
+        estimate_quicknode(standard_calls, history_calls, heavy_calls, peak_rps, stream_mode, heavy_method),
     ]
     supported = sorted([r for r in rows if r["supported"]], key=lambda r: r["usd_equiv"])
     unsupported = [r for r in rows if not r["supported"]]
@@ -339,6 +346,7 @@ def compare_providers(
             standard_calls=standard_calls,
             history_calls=history_calls,
             heavy_calls=heavy_calls,
+            heavy_method=heavy_method,
             peak_rps=peak_rps,
             stream_mode="none",
             eur_usd=eur_usd,
@@ -379,6 +387,7 @@ def compare_providers(
             standard_calls=standard_calls,
             history_calls=history_calls,
             heavy_calls=heavy_calls,
+            heavy_method=heavy_method,
             total_calls=total_calls,
             peak_rps=peak_rps,
             stream_mode=stream_mode,
@@ -387,6 +396,7 @@ def compare_providers(
         providers=supported + unsupported,
         split_stack=split_stack,
         pricing_checked="2026-12-22",
+        assumptions="Selected method weights updated Dec 24. GetBlock CU estimates are approximate. Verify method caps and history coverage separately.",
     )
 
 
@@ -394,6 +404,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--standard", type=int, default=15_000_000, help="monthly standard RPC calls")
     p.add_argument("--history", type=int, default=5_000_000, help="monthly getTransaction / history calls")
+    p.add_argument("--heavy-method", choices=WEIGHTS, default="getBlock")
     p.add_argument("--heavy", type=int, default=1_000_000, help="monthly getProgramAccounts / DAS / getBlock calls")
     p.add_argument("--rps", type=float, default=45.0, help="peak requests per second")
     p.add_argument("--stream", choices=STREAM_MODES, default="none", help="streaming requirement")
@@ -403,6 +414,7 @@ def main():
             standard_calls=args.standard,
             history_calls=args.history,
             heavy_calls=args.heavy,
+            heavy_method=args.heavy_method,
             peak_rps=args.rps,
             stream_mode=args.stream,
         )

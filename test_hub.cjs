@@ -107,8 +107,7 @@ for (const row of els.rpcRows.children) {
     assert.equal(link.rel, 'sponsored noreferrer');
     assert(link.href.includes('ref=e4efzmwv'));
   } else if (providerName === 'SwiftNodes') {
-    assert.equal(link.rel, 'sponsored noreferrer');
-    assert(link.href.includes('ref=jzeuas1t'));
+    assert.equal(link, undefined, 'No outbound CTA on an unsupported stream tier');
   } else if (providerName === 'GetBlock') {
     assert.equal(link.rel, 'sponsored noreferrer');
     assert(link.href.includes('account.getblock.io/sign-up?ref=MTI5MzhlNjQtY2E1MC01MTY0LTkxN2QtMmQ3MzY5NjRmYzc5'));
@@ -122,6 +121,9 @@ for (const row of els.rpcRows.children) {
 // 2. Preset Light: 10M REST, no stream
 els.presetLight.onclick();
 assert.equal(els.splitBanner.hidden, true);
+const swiftLink = els.rpcRows.children.find(row=>row.children[0].children[0].textContent==='SwiftNodes').children[4].children[0];
+assert.equal(swiftLink.rel, 'sponsored noreferrer');
+assert(swiftLink.href.includes('ref=jzeuas1t'));
 const lightRes = ctx.compareProviders(10000000, 0, 0, 45, 'none');
 assert.equal(lightRes.providers[0].provider, 'Solana Tracker');
 assert.equal(lightRes.providers[0].monthlyTotal, 39);

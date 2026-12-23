@@ -13,7 +13,7 @@ import token_forensics
 
 SERVER_INFO = {
     "name": "solana-feed-check",
-    "version": "0.4.0",
+    "version": "0.4.1",
 }
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
@@ -239,6 +239,10 @@ TOOLS = [
                     "default": 5000000,
                     "description": "Monthly historical transaction calls (getTransaction, getSignaturesForAddress).",
                 },
+                "heavy_method": {
+                    "type": "string", "enum": ["getBlock", "getProgramAccounts", "getAsset"],
+                    "default": "getBlock", "description": "Select one method for the heavy call count."
+                },
                 "heavy_calls": {
                     "type": "integer",
                     "minimum": 0,
@@ -377,6 +381,7 @@ def call_tool(name, arguments):
         return compare_providers(
             standard_calls=args.get("standard_calls", 15_000_000),
             history_calls=args.get("history_calls", 5_000_000),
+            heavy_method=args.get("heavy_method", "getBlock"),
             heavy_calls=args.get("heavy_calls", 1_000_000),
             peak_rps=args.get("peak_rps", 45.0),
             stream_mode=args.get("stream_mode", "none"),
