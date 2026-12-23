@@ -60,9 +60,9 @@ class TokenForensicsTests(unittest.TestCase):
             if method == "getMultipleAccounts":
                 keys = params[0]
                 if keys[0] == lp_ta:
-                    out = [{"data": {"parsed": {"info": {"owner": lp_owner}}}}]
+                    out = [{"data": {"parsed": {"info": {"mint": mint, "owner": lp_owner}}}}]
                     for _, ow in holders:
-                        out.append({"data": {"parsed": {"info": {"owner": ow}}}})
+                        out.append({"data": {"parsed": {"info": {"mint": mint, "owner": ow}}}})
                     return {"value": out}
                 # Owner classification call
                 out = []
@@ -131,7 +131,7 @@ class TokenForensicsTests(unittest.TestCase):
             if method == "getMultipleAccounts":
                 keys = params[0]
                 if keys[0] == holders[0][0]:
-                    return {"value": [{"data": {"parsed": {"info": {"owner": ow}}}} for _, ow in holders]}
+                    return {"value": [{"data": {"parsed": {"info": {"mint": mint, "owner": ow}}}} for _, ow in holders]}
                 return {
                     "value": [{"owner": tf.SYSTEM_PROGRAM, "executable": False, "data": ["", "base64"]} for _ in keys]
                 }
@@ -176,6 +176,66 @@ class TokenForensicsTests(unittest.TestCase):
         res = tf.inspect_token(mint, request_fn=throttled_rpc)
         self.assertTrue(res["throttled"])
         self.assertIn("429", res["error"])
+
+
+    def test_rank_and_batch_failures_do_not_produce_ratings(self):
+        mint, account = _mk_pubkey(6), _mk_pubkey(7)
+        mint_info = {"value": {"data": {"program": "spl-token", "parsed": {
+            "type": "mint", "info": {"decimals": 6, "supply": "500"}}}}}
+        ranked = {"value": [{"address": account, "amount": "100"}]}
+        for response, method in [
+            ([RuntimeError("private-marker")], "getTokenLargestAccounts"),
+            ([{"value": []}], "getTokenLargestAccounts"),
+            ([{"value": ranked["value"] * 2}], "getTokenLargestAccounts"),
+            ([ranked, {"value": []}], "getMultipleAccounts"),
+            ([ranked, {"value": [{"data": {"parsed": {"info": {
+                "mint": account, "owner": account}}}}]}], "getMultipleAccounts"),
+        ]:
+            with self.subTest(method=method):
+                replies = iter([mint_info] + response)
+
+                def rpc(name, params):
+                    result = next(replies)
+                    if isinstance(result, Exception):
+                        raise result
+                    return result
+
+                report = tf.inspect_token(mint, request_fn=rpc)
+                self.assertEqual(report["rpc_method"], method)
+                self.assertNotIn("risk_level", report)
+                self.assertNotIn("private-marker", json.dumps(report))
+
+    def test_empty_history_and_null_transaction_retries(self):
+        from unittest.mock import Mock
+
+        mint, account, owner = map(_mk_pubkey, (6, 7, 8))
+        replies = [
+            {"value": {"data": {"program": "spl-token", "parsed": {
+                "type": "mint", "info": {"decimals": 6, "supply": "500"}}}}},
+            {"value": [{"address": account, "amount": "100"}]},
+            {"value": [{"data": {"parsed": {"info": {"mint": mint, "owner": owner}}}}]},
+            {"value": [{"owner": tf.SYSTEM_PROGRAM, "data": ["", "base64"]}]},
+            [{"signature": "sample", "slot": 42}],
+        ]
+        rpc = Mock(side_effect=replies[:-1] + [[], []])
+        report = tf.inspect_token(mint, request_fn=rpc)
+        self.assertEqual(rpc.call_count, 6)
+        self.assertEqual(report["risk_level"], "unknown")
+        self.assertEqual(report["distribution"]["holders_with_history"], 0)
+        self.assertIsNone(report["distribution"]["fresh_wallet_pct"])
+        self.assertIsNone(report["forensics"]["sampled_top_holders"][0]["fresh_wallet"])
+        tx = {"transaction": {"message": {"accountKeys": [owner]}}, "meta": {}}
+        for end in (tx, None):
+            rpc = Mock(side_effect=replies + [None, end])
+            report = tf.inspect_token(mint, request_fn=rpc)
+            self.assertEqual(rpc.call_count, 7)
+            self.assertEqual(rpc.call_args_list[-1], rpc.call_args_list[-2])
+            if end is None:
+                self.assertEqual(report["rpc_method"], "getTransaction")
+                self.assertNotIn("risk_level", report)
+            else:
+                self.assertEqual(report["distribution"]["eoa_holders_inspected"], 1)
+                self.assertNotIn("error", report)
 
 
 if __name__ == "__main__":

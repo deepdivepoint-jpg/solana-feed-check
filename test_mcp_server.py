@@ -128,3 +128,54 @@ class McpServerTests(unittest.TestCase):
             )
             self.assertFalse(res["result"]["isError"])
             self.assertIn('"risk_level": "low"', res["result"]["content"][0]["text"])
+
+    def test_forensics_rpc_errors_keep_stdio_alive(self):
+        from urllib.error import HTTPError
+
+        mint = "1" * 32
+        url = "https://example.invalid/private-marker"
+        args = {"mint": mint, "rpc_url": url}
+        frames = [
+            ("tools/call", {"name": "inspect_solana_token_forensics", "arguments": args}),
+            ("tools/call", {"name": "estimate_price_polling_budget",
+                            "arguments": {"tokens": 101, "refresh_seconds": 60}}),
+        ]
+        stream = b"".join(json.dumps(dict(jsonrpc="2.0", id=i, method=m, params=p)).encode() + b"\n"
+                          for i, (m, p) in enumerate(frames, 1))
+        cases = [
+            (HTTPError(url, 403, url, {}, None), "403", False),
+            (HTTPError(url, 429, url, {}, None), "429", True),
+            (TimeoutError(url), "RPC", False),
+            (b'{"error":{"code":-32601,"message":"private-marker"}}', "-32601", False),
+            (b'{"error":{"code":-32005}}', "RPC", True),
+            (b'{"error":{"code":"private-marker"}}', "RPC", False),
+            (b'invalid json', "RPC", False),
+            (b'{}', "RPC", False),
+        ]
+        for failure, expected, throttled in cases:
+            with self.subTest(expected=expected), patch("urllib.request.urlopen") as http:
+                http.side_effect = [io.BytesIO(failure) if isinstance(failure, bytes) else failure]
+                out = io.BytesIO()
+                mcp_server.serve_stdio(io.BytesIO(stream), out)
+                self.assertEqual(http.call_count, 1)
+                self.assertEqual(http.call_args.args[0].full_url, url)
+                self.assertNotIn(b"private-marker", out.getvalue())
+                self.assertNotIn(mint.encode(), out.getvalue())
+                failed, next_call = map(json.loads, out.getvalue().splitlines())
+                self.assertEqual([failed["id"], next_call["id"]], [1, 2])
+                self.assertTrue(failed["result"]["isError"])
+                report = json.loads(failed["result"]["content"][0]["text"])
+                self.assertIn(expected, report["error"])
+                self.assertEqual(report["rpc_method"], "getAccountInfo")
+                self.assertIs(report["throttled"], throttled)
+                self.assertNotIn("risk_level", report)
+                self.assertFalse(next_call["result"]["isError"])
+                self.assertEqual(json.loads(next_call["result"]["content"][0]["text"])["batched_requests"], 86400)
+
+    def test_unexpected_runtime_error_redacted(self):
+        req = {"jsonrpc": "2.0", "method": "tools/call", "id": 23,
+               "params": {"name": "inspect_solana_token_forensics", "arguments": {"mint": "1" * 32}}}
+        with patch("token_forensics.inspect_token", side_effect=RuntimeError("private-marker")):
+            result = mcp_server.handle_message(req)["result"]
+        self.assertTrue(result["isError"])
+        self.assertNotIn("private-marker", json.dumps(result))

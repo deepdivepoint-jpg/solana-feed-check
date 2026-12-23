@@ -105,6 +105,10 @@ Inspect SPL and Token-2022 mints for active mint/freeze authorities, risky Token
 python3 token_forensics.py <MINT_BASE58_ADDRESS> --holders 8
 ```
 
+By default, token forensics uses [MoltNode](https://moltnode.ag/solana), a shared mainnet RPC that routes requests to upstream providers. The selected provider receives the mint, account and transaction lookups. Set MCP `rpc_url` or CLI `--rpc-url` to choose another HTTPS endpoint. The tool never switches endpoints on its own.
+
+The report samples up to 20 ranked token accounts, then traces up to 25 recent signatures per selected owner. The oldest sampled transaction may differ from the first transaction ever made. Empty signature lists and null transactions each get one retry. Holders with no visible signatures have unknown freshness and are excluded from the freshness ratio. Compare `holders_with_history` with `eoa_holders_inspected` before interpreting the sample. An incomplete account batch, persistent null transaction or RPC failure returns an error with the failed method, without a risk rating. MCP sets `isError` and stays connected. The CLI exits with code 2. For HTTP 403, check access to the method. For HTTP 429, wait before retrying.
+
 All wallet and funder identifiers in the JSON report are deterministically anonymized (`id_<10hex>`) so raw addresses never leak into logs or issue trackers. Pass `--rpc-url https://...` to use a dedicated archive/high-RPS endpoint for 14–20 holder deep traces.
 
 ## Compare two normalized market feeds & size polling budgets

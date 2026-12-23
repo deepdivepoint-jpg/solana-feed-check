@@ -363,7 +363,7 @@ TOOLS = [
                 "rpc_url": {
                     "type": "string",
                     "default": token_forensics.DEFAULT_PUBLIC_RPC,
-                    "description": "Optional HTTPS Solana JSON-RPC endpoint URL.",
+                    "description": "Optional HTTPS Solana JSON-RPC endpoint supporting getTokenLargestAccounts. Defaults to MoltNode. No automatic provider switching.",
                 },
             },
             "required": ["mint"],
@@ -468,7 +468,7 @@ def handle_message(msg):
                 "id": req_id,
                 "result": {
                     "content": [{"type": "text", "text": json.dumps(payload, indent=2)}],
-                    "isError": False,
+                    "isError": tname == "inspect_solana_token_forensics" and "error" in payload,
                 },
             }
         except KeyError as exc:
@@ -476,6 +476,16 @@ def handle_message(msg):
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "error": {"code": -32602, "message": str(exc)},
+            }
+        except RuntimeError:
+            # Keep the stream usable even if a tool raises outside its normal error path.
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": "Tool execution failed. Check the provider and retry."}],
+                    "isError": True,
+                },
             }
         except (ValueError, TypeError) as exc:
             return {
