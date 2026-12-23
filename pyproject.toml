@@ -9,6 +9,8 @@ description = "Diagnose Solana RPC replies, size feed workloads and compare mark
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
 
 [project.urls]
 Repository = "https://github.com/deepdivepoint-jpg/solana-feed-check"
