@@ -1,0 +1,30 @@
+name: Publish Solana Feed Check 0.4.3 to PyPI
+on:
+  push:
+    branches: ['publish-v0.4.3']
+    paths: ['.github/workflows/publish-pypi.yml']
+permissions: {}
+jobs:
+  pypi:
+    if: github.repository == 'deepdivepoint-jpg/solana-feed-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/tags/v0.4.3
+          persist-credentials: false
+      - name: Test and build the tagged release
+        run: |
+          test "$(git rev-parse --short=20 HEAD)" = "ed038c77b17e553be5a6"
+          python3 -B -m unittest
+          python3 -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/python" -m pip install build
+          "$RUNNER_TEMP/build/bin/python" -m build
+          test -f dist/solana_feed_check-0.4.3-py3-none-any.whl
+          test -f dist/solana_feed_check-0.4.3.tar.gz
+      - name: Publish with PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086

@@ -1,0 +1,30 @@
+name: Publish Solana Feed Check 0.4.3 to the MCP Registry
+on:
+  push:
+    branches: ['publish-v0.4.3']
+    paths: ['.github/workflows/publish-mcp.yml']
+permissions: {}
+jobs:
+  registry:
+    if: github.repository == 'deepdivepoint-jpg/solana-feed-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify release artifact and publisher
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -L https://github.com/deepdivepoint-jpg/solana-feed-check/releases/download/v0.4.3/solana-feed-check.mcpb -o check.mcpb
+          echo "$(jq -r '.packages[0].fileSha256' server.json)  check.mcpb" | sha256sum -c -
+          curl --fail --silent --show-error -L https://github.com/modelcontextprotocol/registry/releases/download/v1.8.1/mcp-publisher_linux_amd64.tar.gz -o publisher.tar.gz
+          echo "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Publish the verified bundle via GitHub OIDC
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

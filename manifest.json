@@ -1,0 +1,20 @@
+{
+  "manifest_version": "0.3",
+  "name": "solana-feed-check",
+  "display_name": "Solana Feed Check",
+  "version": "0.4.3",
+  "description": "Diagnose RPC replies and size Solana workloads. Four tools run offline. Slot and token checks contact read-only RPC endpoints. Requires Python 3.9 or newer.",
+  "author": {"name": "DeepDive Point contributors"},
+  "license": "MIT",
+  "repository": {"type": "git", "url": "https://github.com/deepdivepoint-jpg/solana-feed-check"},
+  "server": {
+    "type": "python",
+    "entry_point": "server/mcp_server.py",
+    "mcp_config": {
+      "command": "python3",
+      "args": ["-E", "-s", "-B", "${__dirname}/server/mcp_server.py"],
+      "platform_overrides": {"win32": {"command": "python"}}
+    }
+  },
+  "compatibility": {"runtimes": {"python": ">=3.9"}}
+}
