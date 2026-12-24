@@ -58,7 +58,8 @@ const defaults = {
   rpcStd: ['15000000', 0, 1e12],
   rpcHist: ['5000000', 0, 1e12],
   rpcHeavy: ['1000000', 0, 1e12],
-  rpcRps: ['45', 0.1, 100000],
+  rpcRps: ['45', 0, 100000],
+  methodPeak: ['5', 0, 100000],
   rpcStream: ['yellowstone_grpc'],
   tokens: ['100', 1, 100000],
   every: ['60', 1, 86400],
@@ -96,8 +97,7 @@ assert.equal(els.rpcTotalCalls.textContent, '21,000,000');
 assert.equal(els.rpcRows.children.length, 5);
 assert.equal(els.rpcRows.children[0].children[0].children[0].textContent, 'Solana Tracker');
 assert.equal(els.rpcRows.children[0].children[3].children[0].textContent, '€243.68/mo');
-assert.equal(els.splitBanner.hidden, false);
-assert.match(els.splitHeadline.textContent, /Save ~\$16\.00\/mo/);
+assert.equal(els.splitBanner.hidden, true);
 
 // Verify affiliate disclosure & rel attribute hygiene across rendered rows
 for (const row of els.rpcRows.children) {
@@ -109,8 +109,7 @@ for (const row of els.rpcRows.children) {
   } else if (providerName === 'SwiftNodes') {
     assert.equal(link, undefined, 'No outbound CTA on an unsupported stream tier');
   } else if (providerName === 'GetBlock') {
-    assert.equal(link.rel, 'sponsored noreferrer');
-    assert(link.href.includes('account.getblock.io/sign-up?ref=MTI5MzhlNjQtY2E1MC01MTY0LTkxN2QtMmQ3MzY5NjRmYzc5'));
+    assert.equal(link, undefined, 'No raw feed as a Yellowstone replacement');
   } else {
     assert.equal(link.rel, 'noreferrer');
     assert(!link.href.includes('ref='), `Non-affiliate provider ${providerName} must not carry fake ref=`);
@@ -132,15 +131,33 @@ assert.equal(lightRes.providers.find(p => p.provider === 'QuickNode').monthlyTot
 // 3. Preset Heavy: 100M Indexer + gRPC (80M std + 15M tx + 5M heavy)
 els.presetHeavy.onclick();
 assert.equal(els.rpcTotalCalls.textContent, '100,000,000');
-assert.equal(els.rpcRows.children[0].children[0].children[0].textContent, 'GetBlock');
-assert.equal(els.rpcRows.children[0].children[3].children[0].textContent, '$350/mo');
+assert.equal(els.rpcRows.children[0].children[0].children[0].textContent, 'Solana Tracker');
+assert.equal(els.rpcRows.children[0].children[3].children[0].textContent, '€390.80/mo');
 assert.equal(els.splitBanner.hidden, false);
-assert.match(els.splitHeadline.textContent, /Save ~\$101\.00\/mo \(~\$249\.00\/mo combined\)/);
-
-// 4. Preset Shred: 50M + Raw Shreds at 120 RPS
+assert.match(els.splitHeadline.textContent, /265.00/);
+assert.match(els.splitDetail.textContent, /SwiftNodes.*Solana Tracker Yellowstone/);
+assert.equal(els.legs.children.length,2);
+ctx.Date = {parse:Date.parse,now:()=>Date.parse('2026-12-24T07:00:00Z')};
 els.presetShred.onclick();
 assert.equal(els.splitBanner.hidden, false);
-assert.match(els.splitDetail.textContent, /SwiftNodes.*\$89\/mo.*GetBlock Shred\/gRPC Stream \(\$200\/mo\)/);
+assert.match(els.splitDetail.textContent, /SwiftNodes.*89.*GetBlock Raw Shreds.*200/);
+ctx.Date.now=()=>Date.parse('2026-12-25T07:00:00Z');
+ctx.renderRpc();
+assert.equal(els.splitBanner.hidden,true);
+for(const [rps,price] of [[30,39],[31,129],[50,129],[51,399],[200,799],[201,undefined]]){
+ const result=ctx.compareProviders(0,0,250020,rps,'none');
+ assert.equal(result.providers.find(p=>p.provider==='Solana Tracker').monthlyTotal,price);
+}
+for(const [rps,price] of [[150,89],[151,149],[300,149],[301,249],[600,249],[601,undefined]]){
+ const result=ctx.compareProviders(40000000,0,0,rps,'none');
+ assert.equal(result.providers.find(p=>p.provider==='SwiftNodes').monthlyTotal,price);
+}
+els.presetHeavy.onclick();
+els.methodPeak.value='';
+ctx.renderRpc();
+assert.match(els.decision.textContent,/Enter the selected/);
+assert.equal(els.splitBanner.hidden,true);
+els.presetHeavy.onclick();
 
 // 5. Validation check: impossible peak RPS for 100M calls
 els.rpcRps.value = '1';

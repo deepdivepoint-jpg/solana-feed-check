@@ -52,11 +52,11 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{b
 <section class="panel" id="out" tabindex="-1" aria-live="polite" aria-atomic="true">
 <div><div class="eyebrow" id="label">Diagnosis</div><h2 id="title"></h2><div id="trace" class="trace"></div><p id="why"></p><h3 id="nextLabel">Next check</h3><p id="next"></p></div>
 <div class="tools"><button id="copy">Copy summary</button><a id="more" href="#cases">See field notes</a></div></section></div>
-<section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Will the free tier fit?</h2>
+<section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Will Solana Tracker Free fit?</h2>
 <p>Estimate a 30-day Solana Tracker workload. Each getBlock call costs two credits. Both monthly usage and peak request rate matter.</p>
-<div class="fields"><label>Block calls per day<input type="number" min="0" max="100000000" step="1" id="daily" value="8000"></label><label>Peak block calls / sec<input type="number" min="0" max="1000000" step="any" id="peak" value="1"></label></div>
-<small>Assumes getBlock only. Count retries. Other methods share the account budget. <a href="https://www.solanatracker.io/solana-rpc">Rate table</a> checked 21 Dec 2026.</small></div>
-<div class="fit"><strong id="plan"></strong><p id="cost"></p><a href="https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/">Recovering a gRPC stream?</a><a id="compareAll" href="https://deepdivepoint-jpg.github.io/#rpc-compare">Compare five providers for mixed workloads →</a><small id="paidNote" hidden>Ad · We may earn a commission if you buy a paid plan through the link below. Test your exact history range first.</small>
+<div class="fields"><label>Block calls per day<input type="number" min="0" max="100000000" step="1" id="daily" value="8000"></label><label>Peak block calls / sec<input type="number" min="0" max="100000" step="any" id="peak" value="1"></label></div>
+<small>Assumes getBlock only. Count retries. Other methods share the account budget. <a href="https://www.solanatracker.io/solana-rpc">Rate table</a> checked 24 Dec 2026.</small></div>
+<div class="fit"><strong id="plan"></strong><p id="cost"></p><a href="https://deepdivepoint-jpg.github.io/yellowstone-grpc-replay/">Recovering a gRPC stream?</a><a id="compareAll" href="https://deepdivepoint-jpg.github.io/#rpc-compare">Compare these block calls across five providers →</a><small id="paidNote" hidden>Ad · We may earn a commission if you buy a paid plan through the link below. Test your exact history range first.</small>
 <a class="btn" href="https://www.solanatracker.io/solana-rpc?ref=e4efzmwv" rel="sponsored noreferrer" id="offer" hidden>Check Solana Tracker limits</a></div></section>
 <section class="panel below" id="cases"><div class="eyebrow">Field notes · 21 Dec 2026</div><h2 style="margin:10px 0">What we could reproduce</h2>
 <p>We compared 16 recent and 16 older finalized slots on two public mainnet endpoints, sampling one transaction per slot. The examples above are shortened illustrations. These selected observations cannot establish an outage rate or a provider ranking.</p>
@@ -260,14 +260,27 @@ $('run').onclick=()=>{run();if(innerWidth<790)$('out').scrollIntoView({block:'ne
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('copy').textContent='Copied'}catch{window.prompt('Copy this redacted summary',report)}};
 function fit(){
  $('offer').hidden=$('paidNote').hidden=true;
+ $('compareAll').hidden=true;
  const d=$('daily').valueAsNumber,r=$('peak').valueAsNumber,c=d*60;
  if(!Number.isFinite(d+r)||!$('daily').validity.valid||!$('peak').validity.valid||d>r*86400){
  $('plan').textContent='Check your inputs';$('cost').textContent='Enter a nonnegative daily count and a peak rate high enough to handle that volume in a day.';return}
+ $('compareAll').hidden=d===0||r<0.000001;
+ $('compareAll').href='https://deepdivepoint-jpg.github.io/#blocks='+d+'&peak='+r;
  const tier=[['Free',0,500000,1],['Developer',39,20000000,30],['Growth',129,75000000,50],['Business',399,200000000,100],['Professional',799,500000000,200]].find(t=>c<=t[2]&&r<=t[3]);
  $('offer').hidden=$('paidNote').hidden=!tier||tier[1]===0||d===0;
  $('plan').textContent=tier?tier[0]+' · €'+tier[1]+'/month':'Above listed base limits';
- $('cost').textContent=c.toLocaleString('en-US')+' credits per month. '+(tier?'Smallest listed base plan that fits. Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
+ $('cost').textContent=(r<=1&&c>500000?'Remove '+Math.ceil((c-500000)/2).toLocaleString('en-US')+' duplicate calls over 30 days to fit the free tier. ':'')+c.toLocaleString('en-US')+' credits per month. '+(tier?'Smallest listed base plan that fits. Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
 }
 $('daily').oninput=$('peak').oninput=fit;fit();example(0);
-if(typeof location!=='undefined'&&location.hash==='#429')example(2);
+if(typeof location!=='undefined'&&['#429','#scan-limit'].includes(location.hash)){
+ example(2);
+ if(location.hash==='#scan-limit'){
+  $('capacity').hidden=true;
+  $('next').textContent='Your scan uses account and history methods. Wait, retry Quick Scan and check the throttled method in your RPC dashboard. A getBlock budget cannot size a mint scan.';
+  $('mode').textContent='Scanner · 429 example';
+  $('more').href='/solana-bundle-check/';
+  $('more').textContent='Return to scanner';
+  $('out').scrollIntoView({block:'nearest'});
+ }
+}
 </script></body></html>
