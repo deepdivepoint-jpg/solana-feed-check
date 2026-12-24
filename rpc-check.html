@@ -38,7 +38,8 @@ label,summary{font-weight:650;font-size:.94rem}small{display:block;font-size:.88
 summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{background:#ecf2f9;padding:12px;white-space:pre-wrap;border-radius:8px}footer{padding:23px 0 44px;font-size:.92rem}
 @media(max-width:790px){.grid{grid-template-columns:1fr}header{gap:12px;padding:16px 0}.hero{padding:24px 0 18px}.panel{padding:20px}.fields{gap:8px}.line{gap:6px}nav{gap:13px}.hero p{font-size:1rem}nav a{font-size:.87rem}}
 @media(max-width:420px){.panel{padding:16px}.fields{grid-template-columns:1fr}.samples button{padding:.5rem}.tools{gap:8px}}
-[hidden]{display:none!important}.grid>*{min-width:0}#next{overflow-wrap:anywhere}#out:target{outline:2px solid #86efd5}</style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Solana RPC Check — Diagnose getTransaction null, -32015 and HTTP 429","url":"https://deepdivepoint-jpg.github.io/solana-rpc-check/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why did getTransaction return -32015?","acceptedAnswer":{"@type":"Answer","text":"Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain."}},{"@type":"Question","name":"What if getTransaction returns null on only one RPC?","acceptedAnswer":{"@type":"Answer","text":"On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown."}},{"@type":"Question","name":"How do I check a historical block or HTTP 429?","acceptedAnswer":{"@type":"Answer","text":"Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly."}}]}]}</script><script defer src="/usage-v1.js" referrerpolicy="no-referrer"></script></head><body>
+[hidden]{display:none!important}.grid>*{min-width:0}#next{overflow-wrap:anywhere}#out:target{outline:2px solid #86efd5}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Solana RPC Check — Diagnose getTransaction null, -32015 and HTTP 429","url":"https://deepdivepoint-jpg.github.io/solana-rpc-check/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why did getTransaction return -32015?","acceptedAnswer":{"@type":"Answer","text":"Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain."}},{"@type":"Question","name":"What if getTransaction returns null on only one RPC?","acceptedAnswer":{"@type":"Answer","text":"On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown."}},{"@type":"Question","name":"How do I check a historical block or HTTP 429?","acceptedAnswer":{"@type":"Answer","text":"Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly."}}]}]}</script><script defer src="/usage-v1.js" referrerpolicy="no-referrer"></script></head><body>
 <header><a class="brand" href="https://deepdivepoint-jpg.github.io/"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#143861"/><path d="M7 11L20 19 33 11M7 19L20 27 33 19" fill="none" stroke="#80ecd7" stroke-width="3.4" stroke-linejoin="round"/><circle cx="20" cy="33" r="2" fill="white"/></svg>DeepDive Point</a><nav><a href="https://deepdivepoint-jpg.github.io/solana-rpc-pricing/">RPC pricing</a><a href="#capacity">RPC limits</a><a href="#cases">Field notes</a><a href="https://github.com/deepdivepoint-jpg/solana-feed-check">GitHub</a></nav></header>
 <main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC Check</h1><p>Choose an example or paste a redacted reply. Check the cause before changing providers.</p></section>
 <div class="grid"><section class="panel"><div class="line"><h2>RPC responses</h2><span class="check"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg>Runs locally</span></div>
@@ -255,9 +256,15 @@ function example(n){
 }
 buttons.forEach((btn,i)=>btn.onclick=()=>{example(i);if(innerWidth<790)$('out').focus()});
 function reset(){buttons.forEach(btn=>btn.setAttribute('aria-pressed',false));$('mode').textContent='Your input';render(notes.dirty,[])}
-for(let k of ['a','b'])$(k).oninput=reset;
+for(let k of ['a','b']){
+ $(k).onfocus=()=>{if($('mode').textContent.toLowerCase().includes('example'))$(k).select()};
+ $(k).oninput=()=>{
+  if($('mode').textContent.toLowerCase().includes('example'))$(k==='a'?'b':'a').value='';
+  reset();
+ };
+}
 $('clear').onclick=()=>{$('a').value=$('b').value='';reset();$('a').focus()};
-$('run').onclick=()=>{run();if($('mode').textContent==='Your input'&&$('a').value.trim())globalThis.ddpCount?.('diagnose');if(innerWidth<790)$('out').scrollIntoView({block:'nearest'})};
+$('run').onclick=()=>{run();if($('mode').textContent==='Your input'&&$('a').value.trim())globalThis.ddpCount?.('diagnose');if(innerWidth<790)$('out').focus()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('copy').textContent='Copied'}catch{window.prompt('Copy this redacted summary',report)}};
 function fit(){
  $('offer').hidden=$('paidNote').hidden=true;
@@ -267,12 +274,31 @@ function fit(){
  $('plan').textContent='Check your inputs';$('cost').textContent='Enter a nonnegative daily count and a peak rate high enough to handle that volume in a day.';return}
  $('compareAll').hidden=d===0||r<0.000001;
  $('compareAll').href='https://deepdivepoint-jpg.github.io/#blocks='+d+'&peak='+r;
- const tier=[['Free',0,500000,1],['Developer',39,20000000,30],['Growth',129,75000000,50],['Business',399,200000000,100],['Professional',799,500000000,200]].find(t=>c<=t[2]&&r<=t[3]);
+ const tier=[['Free',0,500000,1,0],['Developer',39,20000000,30,2.34],['Growth',129,75000000,50,2.06],['Business',399,200000000,100,2.39],['Professional',799,500000000,200,1.92]]
+  .filter(t=>r<=t[3]&&(c<=t[2]||t[4]))
+  .map(t=>[...t,Number((t[1]+Math.max(0,Math.ceil((c-t[2])/1e6))*t[4]).toFixed(2))])
+  .sort((a,b)=>a[5]-b[5])[0];
  $('offer').hidden=$('paidNote').hidden=!tier||tier[1]===0||d===0;
- $('plan').textContent=tier?tier[0]+' · €'+tier[1]+'/month':'Above listed base limits';
- $('cost').textContent=(r<=1&&c>500000?'Remove '+Math.ceil((c-500000)/2).toLocaleString('en-US')+' duplicate calls over 30 days to fit the free tier. ':'')+c.toLocaleString('en-US')+' credits per month. '+(tier?'Smallest listed base plan that fits. Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
+ $('plan').textContent=d===0?'No calls to price':tier?tier[0]+' · €'+tier[5]+'/month':'Above listed method limits';
+ $('cost').textContent=(r<=1&&c>500000?'Remove '+Math.ceil((c-500000)/2).toLocaleString('en-US')+' duplicate calls over 30 days to fit the free tier. ':'')+c.toLocaleString('en-US')+' credits per month. '+(tier?(c>tier[2]?'Includes estimated credit top-ups. ':'Within included credits. ')+'Limit of '+tier[3]+' getBlock/s. '+(tier[1]===0?'No paid upgrade needed at this volume.':'Try smoothing bursts or reducing duplicate reads first.'):'Reduce demand or confirm custom limits before paying.');
 }
-$('daily').oninput=$('peak').oninput=fit;fit();example(0);
+function refreshCapacity(){
+ fit();
+ try{history.replaceState({daily:$('daily').value,peak:$('peak').value},'')}catch{/* Keep the live calculation available. */}
+}
+$('daily').oninput=$('peak').oninput=refreshCapacity;
+if(typeof window!=='undefined'){
+ function syncCapacity(){
+  const state=history.state;
+  if(state&&typeof state.daily==='string'&&typeof state.peak==='string'){
+   $('daily').value=state.daily;$('peak').value=state.peak;
+  }
+  fit();
+ }
+ window.addEventListener('pageshow',()=>{syncCapacity();setTimeout(syncCapacity,0)});
+ window.addEventListener('popstate',()=>setTimeout(syncCapacity,0));
+}
+fit();example(0);
 if(typeof location!=='undefined'&&['#429','#scan-limit'].includes(location.hash)){
  example(2);
  if(location.hash==='#scan-limit'){

@@ -20,7 +20,7 @@ for(const [a,b,t] of [
  els.a.value=a;els.b.value=b;ctx.run();assert.match(title(),t);
  assert(!vm.runInNewContext("report",ctx).includes('testsecret'));
 }
-for(const [d,r,plan] of [[8333,1,'Free'],[8334,1,'Developer'],[1,31,'Growth'],[1,51,'Business'],[1,101,'Professional'],[1,201,'Above'],[100000,1,'Check']]){
+for(const [d,r,plan] of [[8333,1,'Free'],[8334,1,'Developer'],[1,31,'Growth'],[1,51,'Business'],[1,101,'Professional'],[1,201,'Above'],[100000,1,'Check'],[400000,10,'Developer · €48.36'],[0,50,'No calls']]){
  els.daily.valueAsNumber=d;els.peak.valueAsNumber=r;ctx.fit();assert(els.plan.textContent.startsWith(plan));
 }
-console.log('12 diagnosis checks and 7 capacity checks passed');
+console.log('12 diagnosis checks and 9 capacity checks passed');
