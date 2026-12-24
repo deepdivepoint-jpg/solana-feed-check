@@ -33,6 +33,16 @@ class McpServerTests(unittest.TestCase):
             },
         )
 
+    def test_estimate_peaks_and_compatible_streams(self):
+        estimate = lambda **params: mcp_server.call_tool("estimate_solana_rpc_costs", params)
+        self.assertTrue(estimate()["method_peak_required"])
+        rates = estimate(peak_rps=45, method_peak_rps=31, stream_mode="yellowstone_grpc")
+        by = {p["provider"]: p for p in rates["providers"]}
+        self.assertEqual(by["Solana Tracker"]["method_rps_limit"], 50)
+        self.assertFalse(by["GetBlock"]["supported"])
+        self.assertEqual(rates["workload"]["method_peak_rps"], 31)
+        self.assertRaises(ValueError, estimate, method_peak_rps=46)
+
     def test_tool_calls_and_redaction(self):
         diag = mcp_server.handle_message(
             {

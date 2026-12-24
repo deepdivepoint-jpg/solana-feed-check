@@ -60,22 +60,23 @@ claude mcp add solana-feed-check -- python3 "$(pwd)/mcp_server.py"
 Normalize credit multipliers, RPS ceilings, and standalone gRPC / Shred stream add-ons across SwiftNodes, Solana Tracker, GetBlock, Helius, and QuickNode:
 
 ```sh
-python3 rpc_cost.py --standard 15000000 --history 5000000 --heavy 1000000 --rps 45 --stream yellowstone_grpc
+python3 rpc_cost.py --standard 15000000 --history 5000000 --heavy 1000000 --rps 45 --method-rps 5 --stream yellowstone_grpc
 ```
 
 - `--standard`: monthly standard calls (`getAccountInfo`, `getBalance`, `getSlot`, `sendTransaction`)
 - `--history`: monthly historical transaction reads (`getTransaction`, `getSignaturesForAddress`)
 - `--heavy`: monthly count for one method. Select with --heavy-method, default getBlock (also getProgramAccounts or getAsset)
 - `--rps`: peak requests per second required
+- `--method-rps`: peak of the selected method within the total (MCP `method_peak_rps`). For a single-method workload the total peak is used. Mixed traffic without this field returns unranked, conditional estimates.
 - `--stream`: `none`, `yellowstone_grpc`, or `shred_stream`
 
 Prices are planning estimates. [Solana Tracker](https://www.solanatracker.io/solana-rpc), [Helius](https://www.helius.dev/pricing) and [QuickNode](https://www.quicknode.com/api-credits/sol) assign different weights. Method limits can be lower than the RPS shown. GetBlock CU weights are approximate.
 
-When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also computes a `split_stack` combination (pairing the lowest-cost flat/credit REST provider with a standalone stream) when supported. Positive savings indicate a cheaper combination. Verify method caps and history coverage before purchasing.
+When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also computes a `split_stack` combination (pairing the lowest-cost flat/credit REST provider with a standalone stream) when supported. Yellowstone uses account and transaction updates. GetBlock raw shreds over gRPC require decoding and do not substitute for Yellowstone. Dedicated quotes are excluded. The December raw shred offer is removed from estimates after the review deadline (25 Dec 2026, 07:00 UTC). Recheck [terms](https://getblock.io/shred-streams/) for availability. Raw feed savings are not calculated. SwiftNodes REST tiers include 300 and 600 RPS. The model uses monthly prices before prepayment discounts. Verify method caps and history coverage before purchasing.
 
 ## Diagnose a missing Solana transaction
 
-[Open Solana RPC Check](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github) or open **rpc-check.html** offline in any browser. Paste redacted `getTransaction` or `getBlock` replies from the same cluster and commitment. Never include credentials or private keys.
+[Open Solana RPC Check](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github) or open **rpc-check.html** offline in any browser. The hosted website offers optional public aggregate event counts. The offline copy, CLI and MCP send no usage metrics. Paste redacted `getTransaction` or `getBlock` replies from the same cluster and commitment. Never include credentials or private keys.
 
 | Symptom | Try first |
 |---|---|

@@ -223,7 +223,7 @@ def diagnose_rpc(first_response, second_response=None):
 TOOLS = [
     {
         "name": "estimate_solana_rpc_costs",
-        "description": "Compare monthly Solana JSON-RPC and Yellowstone gRPC / Shred stream bills across SwiftNodes, Solana Tracker, GetBlock, Helius, and QuickNode, including credit multipliers (e.g. QuickNode 30x, Helius 10x archival/DAS), overage risks, and split-stack savings.",
+        "description": "Compare monthly Solana JSON-RPC and Yellowstone gRPC / Shred stream bills across SwiftNodes, Solana Tracker, GetBlock, Helius, and QuickNode, including credit multipliers (e.g. QuickNode 30x, Helius 10x archival/DAS), overage risks, and compatible stream options. Supply method_peak_rps for mixed workloads.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -254,6 +254,10 @@ TOOLS = [
                     "minimum": 0,
                     "default": 45,
                     "description": "Peak requests per second required.",
+                },
+                "method_peak_rps": {
+                    "type": "number", "minimum": 0, "maximum": 100000,
+                    "description": "Peak selected-method RPS within total peak. Provide for mixed traffic to rank plans."
                 },
                 "stream_mode": {
                     "type": "string",
@@ -384,6 +388,7 @@ def call_tool(name, arguments):
             heavy_method=args.get("heavy_method", "getBlock"),
             heavy_calls=args.get("heavy_calls", 1_000_000),
             peak_rps=args.get("peak_rps", 45.0),
+            method_peak_rps=args.get("method_peak_rps"),
             stream_mode=args.get("stream_mode", "none"),
         )
     if name == "diagnose_solana_rpc_response":
