@@ -183,10 +183,10 @@ assert.equal(bEls.krGuardNotice.hidden, true);
     } else if (method === 'getMultipleAccounts' && params[1].encoding === 'jsonParsed') {
       result = {
         value: [
-          { data: { parsed: { info: { owner: lpOwner } } } },
-          { data: { parsed: { info: { owner: holder1 } } } },
-          { data: { parsed: { info: { owner: holder2 } } } },
-          { data: { parsed: { info: { owner: holder3 } } } }
+          { data: { parsed: { info: { mint: sampleMint, owner: lpOwner } } } },
+          { data: { parsed: { info: { mint: sampleMint, owner: holder1 } } } },
+          { data: { parsed: { info: { mint: sampleMint, owner: holder2 } } } },
+          { data: { parsed: { info: { mint: sampleMint, owner: holder3 } } } }
         ]
       };
     } else if (method === 'getMultipleAccounts' && params[1].encoding === 'base64') {
@@ -230,11 +230,75 @@ assert.equal(bEls.krGuardNotice.hidden, true);
   const firstHolderCell = bEls.holderRows.children[0].children[0].textContent;
   assert(firstHolderCell.includes('…') && firstHolderCell.length <= 12, 'Rendered holder ID must be shortened');
 
+  // Use real mint fields in the account batch and fail closed on incomplete data.
+  const normalRpc = mockFetchImpl;
+  const fixture = (edit) => async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    const doc = await (await normalRpc(url, opts)).json();
+    edit(body, doc, url);
+    return {ok:true, status:200, json:async()=>doc};
+  };
+  for (const edit of [
+    ({method}, doc) => { if (method === 'getTokenLargestAccounts') doc.result.value = []; },
+    ({method}, doc) => { if (method === 'getTokenLargestAccounts') doc.result.value.reverse(); },
+    ({method}, doc) => { if (method === 'getTokenLargestAccounts') doc.result.value[1].address = ta0; },
+    ({method}, doc) => { if (method === 'getMultipleAccounts') doc.result.value.pop(); },
+    ({method}, doc) => { if (method === 'getMultipleAccounts') doc.result.value[0].data.parsed.info.mint = ta0; },
+    ({method}, doc) => { if (method === 'getMultipleAccounts') delete doc.result.value[0].data.parsed.info.mint; },
+    ({method}, doc) => { if (method === 'getTransaction') doc.result = null; },
+    ({method}, doc) => { if (method === 'getSignaturesForAddress') doc.result = null; },
+    (_req, doc) => { delete doc.result; doc.error = {code:sampleMint, message:sampleMint}; }
+  ]) {
+    mockFetchImpl = fixture(edit);
+    await bCtx.runLiveScan();
+    assert(bEls.reportBox.hidden && bEls.viewReport.hidden && !bEls.scanBtn.disabled);
+    assert(bEls.scanError.textContent && !bEls.scanError.textContent.includes(sampleMint));
+  }
+  let historyCalls=0, txCalls=0;
+  mockFetchImpl = fixture(({method, params}, doc) => {
+    if (method === 'getSignaturesForAddress' && params[0] === holder1) {
+      historyCalls++;
+      doc.result = [];
+    }
+    if (method === 'getTransaction' && ++txCalls === 1) doc.result = null;
+  });
+  await bCtx.runLiveScan();
+  assert.equal(historyCalls, 2);
+  assert.equal(txCalls, 3);
+  assert.equal(bEls.kpiFresh.textContent, '100.0% (2/2)');
+  assert.match(bEls.coverage.textContent, /History available for 2\/3 holders/);
+  assert.equal(bEls.holderRows.children[0].children[3].textContent, 'Unknown');
+  assert(!bEls.signalChips.children.some(c=>c.textContent==='HIGH_FRESH_WALLET_COHORT'));
+  mockFetchImpl = fixture(({method}, doc) => {
+    if (method === 'getAccountInfo') doc.result.value.data.parsed.info = {supply:'10000000',decimals:6};
+    if (method === 'getSignaturesForAddress') doc.result = [];
+  });
+  await bCtx.runLiveScan();
+  assert.equal(bEls.kpiFresh.textContent, 'Unknown');
+  assert.equal(bEls.riskBadge.textContent, 'Insufficient history');
+
+  bEls.customRpc.value = 'https://example.invalid/private-marker';
+  const urls=[];
+  mockFetchImpl = async url => {urls.push(url); return {ok:false,status:403}};
+  await bCtx.runLiveScan();
+  assert.deepEqual(urls,[bEls.customRpc.value]);
+  assert.match(bEls.scanError.textContent,/getAccountInfo.*403/);
+  assert(!bEls.scanError.textContent.includes('private-marker'));
+  assert(bEls.reportBox.hidden && !bEls.scanBtn.disabled);
+  bEls.customRpc.value = '';
+
   // 6. HTTP 429 rate-limit upsell trigger
   mockFetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
   await bCtx.runLiveScan();
   assert.match(bEls.scanError.textContent, /HTTP 429/);
   assert.equal(bEls.rpcUpsell.classList.contains('hot'), true);
+
+  const publicUrls=new Set();
+  mockFetchImpl = fixture((_req, _doc, url) => publicUrls.add(url));
+  await bCtx.runLiveScan();
+  assert.deepEqual([...publicUrls], ['https://moltnode.ag/solana']);
+  assert.equal(bEls.scanError.textContent, '');
+  assert(!bEls.reportBox.hidden && !bEls.viewReport.hidden);
 
   // Quotes must stay read-only even with an injected provider.
   Object.defineProperty(mockWindow,'solana',{get(){throw Error('Unexpected wallet access')}});
