@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solana-feed-check"
-version = "0.4.3"
+version = "0.4.4"
 description = "Diagnose Solana RPC replies, size feed workloads and compare market data captures."
 readme = "README.md"
 requires-python = ">=3.9"
