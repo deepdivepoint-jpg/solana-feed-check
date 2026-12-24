@@ -76,7 +76,7 @@ When `--stream` is set to `yellowstone_grpc` or `shred_stream`, the output also 
 
 ## Diagnose a missing Solana transaction
 
-[Open Solana RPC Check](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github) or open **rpc-check.html** offline in any browser. The hosted website offers optional public aggregate event counts. The offline copy, CLI and MCP send no usage metrics. Paste redacted `getTransaction` or `getBlock` replies from the same cluster and commitment. Never include credentials or private keys.
+[Open Solana RPC Check](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github) or open **rpc-check.html** offline in any browser. The hosted website counts aggregate events automatically with a footer opt-out. The offline copy, CLI and MCP send no usage metrics. Paste redacted `getTransaction` or `getBlock` replies from the same cluster and commitment. Never include credentials or private keys.
 
 | Symptom | Try first |
 |---|---|
