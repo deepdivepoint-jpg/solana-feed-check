@@ -343,7 +343,7 @@ assert.equal(bEls.krGuardNotice.hidden, true);
   // ============================================================================
   const hlPath = path.resolve(__dirname, '../website/dist/hyperliquid-builder-fees/index.html');
   const hlHtml = fs.readFileSync(hlPath, 'utf8');
-  assert(hlHtml.includes("connect-src 'none'"), 'Hyperliquid audit page must have connect-src none');
+  assert(hlHtml.includes("connect-src https://countapi.mileshilliard.com/api/v1/hit/"), 'Allow only the opt-in hit route');
   assert(!hlHtml.includes('.innerHTML'), 'Hyperliquid audit page must not use innerHTML');
   assert(hlHtml.includes('ref=b2df449e-188e-434f-9f4f-9c749f20cf4b'), 'CoinAPI referral link required');
   for (const appName of [

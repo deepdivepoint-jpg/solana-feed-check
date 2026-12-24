@@ -10,7 +10,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 
 // Structural & Zero-CS policy checks on HTML
 assert(html.includes('Content-Security-Policy'), 'CSP meta tag required');
-assert(html.includes("connect-src 'none'"), 'CSP must block background network fetches');
+assert(html.includes("connect-src https://countapi.mileshilliard.com/api/v1/hit/"), 'Only allow the opt-in counter route');
 assert(html.includes('id="rpc-compare"'), 'Multi-RPC comparison section required');
 assert(html.includes('id="mcp"'), 'Claude Code & Cursor MCP section required');
 assert(!html.includes('id="teams"'), 'Manual B2B consulting #teams section must be removed');
