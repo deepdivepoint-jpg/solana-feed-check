@@ -3,13 +3,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src https://script.google.com/macros/s/AKfycbwQw_AGnMeatdZJEK1ROKWRYV4xPDiawwBBDvDi9nw98osYwW3HrIGPTBW3dUKTNa7vHg/exec">
-<title>Solana RPC Check · Diagnose getTransaction null, -32015 and 429</title>
-<meta name="description" content="Compare two Solana RPC replies locally. Diagnose missing transactions, version errors, failed execution and rate limits. Estimate getBlock capacity without a wallet or key.">
+<title>Solana RPC Error Checker · getTransaction null, -32015 &amp; 429</title>
+<meta name="description" content="Paste a redacted Solana RPC reply or try HTTP 429, null and -32015 examples. Compare retries locally and estimate getBlock limits without an API key.">
 <link rel="canonical" href="https://deepdivepoint-jpg.github.io/solana-rpc-check/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://deepdivepoint-jpg.github.io/solana-rpc-check/">
 <meta name="twitter:card" content="summary">
-<meta property="og:title" content="Why is my Solana transaction missing?">
+<meta property="og:title" content="Solana RPC Error Checker | Compare a retry and check limits">
 <meta property="og:description" content="A free, local RPC response checker with a second endpoint comparison and a backfill cost calculator.">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#102843;font:1rem/1.55 system-ui,-apple-system,sans-serif}
@@ -39,21 +39,25 @@ summary{cursor:pointer;padding:12px 0}details{border-top:1px solid #d8e5ec}pre{b
 @media(max-width:790px){.grid{grid-template-columns:1fr}header{gap:12px;padding:16px 0}.hero{padding:24px 0 18px}.panel{padding:20px}.fields{gap:8px}.line{gap:6px}nav{gap:13px}.hero p{font-size:1rem}nav a{font-size:.87rem}}
 @media(max-width:420px){.panel{padding:16px}.fields{grid-template-columns:1fr}.samples button{padding:.5rem}.tools{gap:8px}}
 [hidden]{display:none!important}.grid>*{min-width:0}#next{overflow-wrap:anywhere}#out:target{outline:2px solid #86efd5}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.panel,.grid>*{min-width:0}.tools a{display:inline-flex;align-items:center;min-height:44px}
+#out,#capacity{scroll-margin-top:12px}.samples button{min-height:44px}
+#useReply{background:#86efd5;color:#102944;border:0;font-weight:700}
+@media(max-width:600px){.hero h1{font-size:2rem}.hero{padding:16px 0}.samples{gap:5px}.tools button{min-height:44px}textarea,input{font-size:16px}}
 </style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Solana RPC Check — Diagnose getTransaction null, -32015 and HTTP 429","url":"https://deepdivepoint-jpg.github.io/solana-rpc-check/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why did getTransaction return -32015?","acceptedAnswer":{"@type":"Answer","text":"Across 12 distinct sampled transactions, the version ceiling of 0 produced 19 errors including repeated observations across endpoints. All 12 returned version 1 with a ceiling of 1. Check your decoder before raising the ceiling. A returned transaction can still have failed on-chain."}},{"@type":"Question","name":"What if getTransaction returns null on only one RPC?","acceptedAnswer":{"@type":"Answer","text":"On one endpoint, all 16 older samples stayed null after the version retry. The other returned all 16 with compatible settings. Verify the cluster and signature, compare the same commitment, then call getSignatureStatuses with searchTransactionHistory enabled. If neither endpoint finds the signature, its status remains unknown."}},{"@type":"Question","name":"How do I check a historical block or HTTP 429?","acceptedAnswer":{"@type":"Answer","text":"Run the public slot probe below to compare two endpoints. It only sends a slot number in a read-only block request. A 429 means the request was throttled. Respect Retry-After and reduce concurrent calls before retrying. Ledger bounds are hints. Probe the required slot directly."}}]}]}</script><script defer src="/usage-v1.js" referrerpolicy="no-referrer"></script></head><body>
 <header><a class="brand" href="https://deepdivepoint-jpg.github.io/"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#143861"/><path d="M7 11L20 19 33 11M7 19L20 27 33 19" fill="none" stroke="#80ecd7" stroke-width="3.4" stroke-linejoin="round"/><circle cx="20" cy="33" r="2" fill="white"/></svg>DeepDive Point</a><nav><a href="https://deepdivepoint-jpg.github.io/solana-rpc-pricing/">RPC pricing</a><a href="#capacity">RPC limits</a><a href="#cases">Field notes</a><a href="https://github.com/deepdivepoint-jpg/solana-feed-check">GitHub</a></nav></header>
-<main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC Check</h1><p>Choose an example or paste a redacted reply. Check the cause before changing providers.</p></section>
+<main><section class="hero"><div class="eyebrow">Solana developer tools</div><h1>Solana RPC error checker</h1><p>Getting <code>null</code>, <code>-32015</code> or HTTP 429? Try an example or paste your redacted reply to see what to check next.</p></section>
 <div class="grid"><section class="panel"><div class="line"><h2>RPC responses</h2><span class="check"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg>Runs locally</span></div>
-<div class="samples" aria-label="Load an example"><button data-id="0">-32015</button><button data-id="1">null</button><button data-id="2">429</button><button data-id="3">-32001</button><button data-id="4">meta.err</button></div>
-<label for="a">First response</label>
+<div class="samples" aria-label="Load an example"><button data-id="0">-32015</button><button data-id="1">null</button><button data-id="2">HTTP 429</button><button data-id="3">-32001</button><button data-id="4">meta.err</button></div>
+<label for="a">First response or error code</label>
 <textarea id="a" rows="3" maxlength="524288" spellcheck="false" autocomplete="off" placeholder="Paste redacted JSON or an error code"></textarea>
 <label for="b">Retry or second endpoint (optional)</label>
 <textarea id="b" rows="2" maxlength="524288" spellcheck="false" autocomplete="off" placeholder="Same transaction or block, same cluster"></textarea>
 <small>Use redacted getTransaction or getBlock replies. Omit keys, signatures and URLs. Inputs stay in this tab.</small>
-<div class="tools"><button class="primary" id="run">Diagnose</button><button id="clear">Clear</button><span id="mode"></span></div></section>
+<div class="tools"><button class="primary" id="run">Diagnose reply</button><button id="clear">Use my reply</button><span id="mode"></span></div></section>
 <section class="panel" id="out" tabindex="-1" aria-live="polite" aria-atomic="true">
 <div><div class="eyebrow" id="label">Diagnosis</div><h2 id="title"></h2><div id="trace" class="trace"></div><p id="why"></p><h3 id="nextLabel">Next check</h3><p id="next"></p></div>
-<div class="tools"><button id="copy">Copy summary</button><a id="more" href="#cases">See field notes</a></div></section></div>
-<section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Will Solana Tracker Free fit?</h2>
+<div class="tools"><button id="useReply" hidden>Check my reply</button><button id="copy">Copy summary</button><a id="more" href="#cases">See field notes</a></div></section></div>
+<section id="capacity" class="panel grid below"><div><div class="eyebrow">Backfill calculator</div><h2>Do your getBlock calls fit the free tier?</h2>
 <p>Estimate a 30-day Solana Tracker workload. Each getBlock call costs two credits. Both monthly usage and peak request rate matter.</p>
 <div class="fields"><label>Block calls per day<input type="number" min="0" max="100000000" step="1" id="daily" value="8000"></label><label>Peak block calls / sec<input type="number" min="0" max="100000" step="any" id="peak" value="1"></label></div>
 <small>Assumes getBlock only. Count retries. Other methods share the account budget. <a href="https://www.solanatracker.io/solana-rpc">Rate table</a> checked 24 Dec 2026.</small></div>
@@ -236,6 +240,9 @@ function diagnose(a,b){
 let report='';
 function render(parts,items){
  $('capacity').hidden=false;
+ const sample=$('mode').textContent==='Example';
+ $('clear').textContent=sample?'Use my reply':'Clear';
+ $('useReply').hidden=!sample;
  $('copy').disabled=!items.length;$('copy').textContent='Copy summary';
  const trace=$('trace');trace.replaceChildren();
  items.forEach((x,i)=>{if(i){const l=document.createElement('span');l.className='sep';trace.append(l)}
@@ -254,7 +261,7 @@ function example(n){
  const [a,b]=cases[n];$('a').value=JSON.stringify(a);$('b').value=b===null?'':JSON.stringify(b);
  buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',i===n));$('mode').textContent='Example';run()
 }
-buttons.forEach((btn,i)=>btn.onclick=()=>{example(i);if(innerWidth<790)$('out').focus()});
+buttons.forEach((btn,i)=>btn.onclick=e=>{example(i);if(e.isTrusted)globalThis.ddpCount?.('rpc_example');if(innerWidth<790)$('out').focus()});
 function reset(){buttons.forEach(btn=>btn.setAttribute('aria-pressed',false));$('mode').textContent='Your input';render(notes.dirty,[])}
 for(let k of ['a','b']){
  $(k).onfocus=()=>{if($('mode').textContent.toLowerCase().includes('example'))$(k).select()};
@@ -264,6 +271,7 @@ for(let k of ['a','b']){
  };
 }
 $('clear').onclick=()=>{$('a').value=$('b').value='';reset();$('a').focus()};
+$('useReply').onclick=$('clear').onclick;
 $('run').onclick=()=>{run();if($('mode').textContent==='Your input'&&$('a').value.trim())globalThis.ddpCount?.('diagnose');if(innerWidth<790)$('out').focus()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(report);$('copy').textContent='Copied'}catch{window.prompt('Copy this redacted summary',report)}};
 function fit(){
@@ -298,16 +306,22 @@ if(typeof window!=='undefined'){
  window.addEventListener('pageshow',()=>{syncCapacity();setTimeout(syncCapacity,0)});
  window.addEventListener('popstate',()=>setTimeout(syncCapacity,0));
 }
-fit();example(0);
-if(typeof location!=='undefined'&&['#429','#scan-limit'].includes(location.hash)){
- example(2);
- if(location.hash==='#scan-limit'){
+fit();
+reset();
+if(typeof window!=='undefined'){
+ const route=location.hash;
+ if(route==='#null')example(1);
+ if(route==='#version')example(0);
+ if(route==='#429')example(2);
+ if(['#null','#version','#429'].includes(route)&&innerWidth<790)$('out').scrollIntoView({block:'start'});
+}
+if(typeof location!=='undefined'&&location.hash==='#scan-limit'){
+  example(2);
   $('capacity').hidden=true;
   $('next').textContent='Your scan uses account and history methods. Wait, retry Quick Scan and check the throttled method in your RPC dashboard. A getBlock budget cannot size a mint scan.';
   $('mode').textContent='Scanner · 429 example';
   $('more').href='/solana-bundle-check/';
   $('more').textContent='Return to scanner';
   $('out').scrollIntoView({block:'nearest'});
- }
 }
 </script></body></html>

@@ -426,7 +426,11 @@ def compare_providers(
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Try the browser example: https://deepdivepoint-jpg.github.io/?src=cli#light",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p.add_argument("--standard", type=int, default=15_000_000, help="monthly standard RPC calls")
     p.add_argument("--history", type=int, default=5_000_000, help="monthly getTransaction / history calls")
     p.add_argument("--heavy-method", choices=WEIGHTS, default="getBlock")

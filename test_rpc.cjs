@@ -8,6 +8,8 @@ const document={documentElement:{outerHTML:html},getElementById:k=>els[k]??=elem
 const ctx={document};
 vm.runInNewContext(src,ctx);
 const title=()=>els.title.textContent;
+assert.match(title(),/Ready to diagnose/);
+ctx.example(0);
 assert.match(title(),/Version mismatch/);
 for(const [a,b,t] of [
   ['null','',/unknown/],['{"result":null}','{"result":{"meta":{"err":null}}}',/one read/],

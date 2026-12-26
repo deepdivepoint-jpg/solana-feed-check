@@ -4,15 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solana-feed-check"
-version = "0.4.4"
+version = "0.4.5"
 description = "Diagnose Solana RPC replies, size feed workloads and compare market data captures."
-readme = "README.md"
+readme = "PYPI.md"
 requires-python = ">=3.9"
 dependencies = []
 license = "MIT"
 license-files = ["LICENSE"]
 
 [project.urls]
+Homepage = "https://deepdivepoint-jpg.github.io/?src=pypi"
+"RPC error checker" = "https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=pypi"
+"Compare trade exports" = "https://deepdivepoint-jpg.github.io/compare-crypto-data/?src=pypi"
+"Builder fee calculator" = "https://deepdivepoint-jpg.github.io/hyperliquid-builder-fees/?src=pypi"
 Repository = "https://github.com/deepdivepoint-jpg/solana-feed-check"
 
 [project.scripts]

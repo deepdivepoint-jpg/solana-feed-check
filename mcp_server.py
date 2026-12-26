@@ -13,7 +13,7 @@ import token_forensics
 
 SERVER_INFO = {
     "name": "solana-feed-check",
-    "version": "0.4.4",
+    "version": "0.4.5",
 }
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 

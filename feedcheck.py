@@ -72,7 +72,11 @@ def compare(reference, candidate):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Try the browser example: https://deepdivepoint-jpg.github.io/compare-crypto-data/?src=cli",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = p.add_subparsers(dest="action", required=True)
     c = sub.add_parser("compare", help="match two CSV captures")
     c.add_argument("reference")

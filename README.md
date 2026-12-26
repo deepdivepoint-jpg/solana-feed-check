@@ -1,5 +1,9 @@
 # Solana Feed Check
 
+**Try it in your browser** · [Diagnose HTTP 429](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github#429) · [Investigate a null transaction](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github#null) · [Compare two trade exports](https://deepdivepoint-jpg.github.io/compare-crypto-data/?src=github)
+
+Start with an example, then switch to your own redacted input. The browser processes your data locally. The hosted tools count aggregate steps with a footer opt-out. No account or API key is required.
+
 Compare two market data captures before buying a stream, diagnose Solana JSON-RPC errors offline, compare monthly RPC and Yellowstone gRPC bills across five providers, and check whether a stream disconnect still fits your replay window.
 
 - **Zero dependencies**: Python 3.9+, standard library only (`pip install` not required).
@@ -13,6 +17,8 @@ Compare two market data captures before buying a stream, diagnose Solana JSON-RP
 | Two exports have the same row count | Run `python3 feedcheck.py compare reference.csv candidate.csv` from the clone | Expect four matching IDs in the example. [Compare your own captures locally](https://deepdivepoint-jpg.github.io/compare-crypto-data/?src=github). |
 | Transaction missing or HTTP 429 | Ask your MCP client to diagnose a redacted reply offline | [Check history and request limits](https://deepdivepoint-jpg.github.io/solana-rpc-check/?src=github). |
 | Considering a higher RPC tier | Run `python3 rpc_cost.py --standard 10000000 --history 0 --heavy 0 --rps 45 --stream none` | [Edit this 10M-call example](https://deepdivepoint-jpg.github.io/?src=github#light) and check method limits. |
+
+**Checking trading costs?** [Estimate Hyperliquid builder fees](https://deepdivepoint-jpg.github.io/hyperliquid-builder-fees/?src=github) using your monthly volume and historical rates across 11 apps.
 
 ## Use as an MCP Server (Claude Code, Cursor, Claude Desktop)
 
